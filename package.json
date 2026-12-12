@@ -4,10 +4,16 @@
   "private": true,
   "type": "module",
   "description": "Static full-text search with a build-time synthesized index",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "bench:enc": "node bench/synthesis.ts",
-    "bench:expand": "node bench/expand.ts",
+    "build": "node bin/tinypagefind.ts build",
+    "search": "node bin/tinypagefind.ts search",
+    "bench:e2e": "node bench/e2e.ts",
     "test": "node --test bench/*.test.ts"
+  },
+  "bin": {
+    "tinypagefind": "bin/tinypagefind.ts"
   }
 }

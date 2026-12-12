@@ -1,44 +1,91 @@
 # tinypagefind
 
-静的サイトの全文検索を、**ビルド時に合成した索引**で小さく速く動かす実験。
+静的サイトの全文検索を、**ビルド時に合成した索引**で小さく速く動かす。
+
+```
+$ node bin/tinypagefind.ts build ~/git/copainter/docs-site/dist --out=site.index
+149 pages, 4917 terms -> site.index
+82.5 KB in 333 ms
+  dict           13.0 KB
+  postings       10.4 KB
+  postingLen      1.9 KB
+  meta            2.3 KB
+  text           54.7 KB
+
+$ node bin/tinypagefind.ts search site.index チケット 消費
+10 hits in 14.4 ms
+/account/  プランとチケット | copainter ドキュメント
+  プランと<mark>チケット</mark> 料金プラン、<mark>チケット</mark>の<mark>消費</mark>と有効期限…
+```
 
 Pagefind との比較（同じサイト・同じ `<main>` 抽出、149ページ・4言語）:
 
 | | Pagefind 1.6.0 | これ |
 |---|---:|---:|
-| 転送量（索引＋本文＋エンジン） | ~474 KB | ~141 KB |
+| 総量 | 474 KB | **82.5 KB** |
+| 初回ロード | 4段（entry → wasm → chunk → fragment） | **1段** |
 | 実行時エンジン | wasm 55 KB + js 12 KB | 数 KB の JS（wasm なし） |
-| 初回検索のラウンドトリップ | 4段（entry → wasm → chunk → fragment） | 1段 |
 | ビルド | 13.5 MB のネイティブバイナリ | Node のみ |
 
-## 動かす
+## 設計
+
+- **本文を同梱する。** 位置情報を持たない。フレーズ検証・ハイライト・近接ランキングは
+  すべて本文から計算する（`indexOf` と再トークナイズで 6 ms 以内）
+- **辞書は path-decomposed trie。** front-coding、DAWG、5種の整数符号化を測って最良
+- **ポスティングは varint 差分。** tf は持たない（本文から数え直す）
+- セクションごとに独立して brotli。必要な部分だけ展開する
+
+位置情報は「本文を同梱しない」アーキテクチャでのみ価値がある。この規模では
+38 KB の純損失（[RESULTS.md](./RESULTS.md) の⑧〜⑩）。
+
+## 使い方
 
 ```
-node bench/synthesis.ts ~/git/copainter/docs-site/dist   # (a) 符号化合成
-node bench/reorder.ts   ~/git/copainter/docs-site/dist   # 並べ替え
-node bench/expand.ts    ~/git/copainter/docs-site/dist   # (c) LLM 辞書拡張
-node --test bench/encodings.test.ts                       # 符号化の往復テスト
+node bin/tinypagefind.ts build <siteDir> [--out=file] [--no-text] [--positions]
+node bin/tinypagefind.ts search <indexFile> <query...>
+node bin/tinypagefind.ts stats <indexFile>
 ```
 
-`bench/expand.ts` は `claude` CLI を呼ぶ。結果は `data/readings.json` にキャッシュされる。
+ライブラリとして:
 
-## わかったこと
+```ts
+import { loadSite } from './src/corpus.ts';
+import { buildIndex } from './src/build.ts';
+import { openIndex } from './src/format.ts';
+import { createSearch } from './src/search.ts';
 
-- **語ごとの符号化合成は負ける。** raw では 35% 小さくなるのに、全体 brotli 後は vint 単体に負ける。異質なバイト列がリスト間の冗長性を壊すため
-- **勝つのはコーパス単位の選択。** 149ページでは vint、400ページではビットマップが最適。ビルド時に測って選ぶ
-- **columnar レイアウトは 2〜6% 勝つ**（符号化ではなく構造）
-- **LLM の読み拡張は 1クエリ 6 バイトで Recall 1.5% → 100%。** ビルド時のみ、実行時はテーブル引き
-- 語の並べ替えは理論上 27% 効くが、置換コスト `log2(V!)` が利得を上回る
+const built = buildIndex(loadSite('dist'));
+const search = createSearch(openIndex(built.bytes));
+search.search('チケット 消費', { limit: 10, proximity: true });
+```
 
-詳細は [RESULTS.md](./RESULTS.md)。
-
-## 構成
+## ファイル形式
 
 ```
-src/bitio.ts       ビット読み書き + varint
-src/encodings.ts   vint / for128 / elias-fano / interpolative / bitmap（往復テスト付き）
-src/corpus.ts      ビルド済みサイトから本文抽出（<main> 優先）
-src/postings.ts    Intl.Segmenter / バイグラムのトークナイザと転置索引構築
-src/expand.ts      LLM 読み生成 + 圧縮された読み→語テーブル
-bench/             計測
+[header 120 B][section 0][section 1]…
+
+header: magic "TPF1" | version | flags | docCount | termCount | sectionCount
+        section table: 8 × { id, offset, length }
 ```
+
+| section | 中身 |
+|---|---|
+| dict | path-decomposed trie（前置と語尾を共有） |
+| postings | doc-id の varint 差分 |
+| postingLen | 語ごとのポスティング長（前方和でオフセット解決） |
+| meta | URL・タイトル・言語・文書長（列指向） |
+| text | 文書長 + UTF-8 |
+
+## 計測
+
+```
+node bench/e2e.ts        # ビルド→検索の通し
+node bench/synthesis.ts  # 符号化合成（負け）
+node bench/rice.ts       # 位置符号化
+node bench/granularity.ts# 位置の粒度と精度
+node bench/proximity.ts  # 近接ランキング
+node bench/latency.ts    # レイテンシ
+node --test bench/*.test.ts
+```
+
+結果と判断の記録は [RESULTS.md](./RESULTS.md)。

@@ -99,6 +99,10 @@ export interface OpenedPDT {
   lookup(key: string): number | null;
   prefix(prefix: string): number[];
   labelOf(i: number): string;
+  /** Rebuilds the full term string that ends at `node`. */
+  keyOf(node: number): string;
+  /** Node index for a term rank, the inverse of `keyOf`. */
+  nodeOfTerm(id: number): number;
 }
 
 export function open(bytes: Uint8Array): OpenedPDT {
@@ -139,9 +143,35 @@ export function open(bytes: Uint8Array): OpenedPDT {
   }
 
   const termId = new Int32Array(nodeCount).fill(-1);
+  let termCount = 0;
+  for (let i = 0; i < nodeCount; i++) if (terminal[i >> 3] & (1 << (i & 7))) termCount++;
+  const rankToNode = new Int32Array(Math.max(1, termCount));
   {
-    let id = 0;
-    for (let i = 0; i < nodeCount; i++) if (terminal[i >> 3] & (1 << (i & 7))) termId[i] = id++;
+    let next = 0;
+    for (let i = 0; i < nodeCount; i++) {
+      if (terminal[i >> 3] & (1 << (i & 7))) {
+        termId[i] = next;
+        rankToNode[next] = i;
+        next++;
+      }
+    }
+  }
+
+  // Parent links are rebuilt from the topology so a node's key can be spelled.
+  const parent = new Int32Array(nodeCount).fill(-1);
+  {
+    let next = 0;
+    const stack: number[] = [];
+    const br2 = new BitReader(topology);
+    for (let b = 0; b < nodeCount * 2; b++) {
+      if (br2.readBit() === 1) {
+        const node = next++;
+        parent[node] = stack.length ? stack[stack.length - 1] : -1;
+        stack.push(node);
+      } else {
+        stack.pop();
+      }
+    }
   }
 
   const children = (node: number) => {
@@ -202,6 +232,14 @@ export function open(bytes: Uint8Array): OpenedPDT {
   return {
     nodeCount,
     labelOf,
+    keyOf(node) {
+      const parts: string[] = [];
+      for (let n = node; n >= 0; n = parent[n]) parts.push(labelOf(n));
+      return parts.reverse().join('');
+    },
+    nodeOfTerm(id) {
+      return rankToNode[id] ?? -1;
+    },
     lookup(key) {
       const node = descend(key);
       return node === null || node < 0 ? null : termId[node] >= 0 ? termId[node] : null;
