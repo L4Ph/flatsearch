@@ -64,7 +64,7 @@ interface Header {
 function parseHeader(bytes: Uint8Array): Header {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (let i = 0; i < 4; i++)
-    if (bytes[i] !== MAGIC.codePointAt(i)) throw new Error("not a tinypagefind index");
+    if (bytes[i] !== MAGIC.codePointAt(i)) throw new Error("not a flatsearch index");
   if (bytes[4] !== VERSION) throw new Error(`unsupported version ${bytes[4]}`);
 
   const sectionCount = view.getUint32(16, true);

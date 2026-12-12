@@ -1,5 +1,5 @@
 {
-  "name": "tinypagefind",
+  "name": "flatsearch",
   "version": "0.0.1",
   "private": true,
   "description": "Static full-text search with a build-time synthesized index",
@@ -29,6 +29,14 @@
     "./build": {
       "types": "./dist/build.d.mts",
       "import": "./dist/build.mjs"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.mts",
+      "import": "./dist/ui.mjs"
+    },
+    "./react": {
+      "types": "./dist/react.d.mts",
+      "import": "./dist/react.mjs"
     }
   },
   "scripts": {
@@ -38,7 +46,20 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "happy-dom": "^21.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "vite-plus": "1.10.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   },
   "overrides": {
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"

@@ -66,7 +66,7 @@ export function writeIndex(data: IndexData): { bytes: Uint8Array; stats: Record<
   if (data.positions) sections.push([Section.positions, data.positions]);
 
   if (sections.length > MAX_SECTIONS)
-    throw new Error(`tinypagefind: at most ${MAX_SECTIONS} sections`);
+    throw new Error(`flatsearch: at most ${MAX_SECTIONS} sections`);
   const packed = sections;
   const total = HEADER_SIZE + packed.reduce((a, [, b]) => a + b.length, 0);
   const bytes = new Uint8Array(total);

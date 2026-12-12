@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { tinypagefind as vite } from "../src/host/vite.ts";
-import { tinypagefind as astro } from "../src/host/astro.ts";
+import { flatsearch as vite } from "../src/host/vite.ts";
+import { flatsearch as astro } from "../src/host/astro.ts";
 import { pluginTinypagefind as rsbuild } from "../src/host/rsbuild.ts";
 
 const PAGE = `<!doctype html><html lang="ja"><head><title>検索の設計</title></head>
@@ -24,7 +24,7 @@ test("vite plugin writes the index after the bundle", () => {
   const plugin = vite({ silent: true });
   plugin.configResolved({ root, build: { outDir: "dist" } });
   plugin.closeBundle();
-  const out = path.join(root, "dist", "tinypagefind.index");
+  const out = path.join(root, "dist", "flatsearch.index");
   assert.ok(existsSync(out), out);
 });
 
@@ -34,7 +34,7 @@ test("astro integration writes the index from astro:build:done", () => {
   integration.hooks["astro:build:done"]({
     dir: pathToFileURL(path.join(root, "dist") + path.sep),
   });
-  assert.ok(existsSync(path.join(root, "dist", "tinypagefind.index")));
+  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index")));
 });
 
 test("rsbuild plugin writes the index after the build", () => {
@@ -49,7 +49,7 @@ test("rsbuild plugin writes the index after the build", () => {
   });
   assert.equal(hooks.length, 1);
   void hooks[0]();
-  assert.ok(existsSync(path.join(root, "dist", "tinypagefind.index")));
+  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index")));
 });
 
 import { buildIndex } from "../src/core/build.ts";
@@ -86,6 +86,6 @@ test("plugin: pregzip writes a companion .gz", () => {
   const plugin = vite({ silent: true, pregzip: true });
   plugin.configResolved({ root, build: { outDir: "dist" } });
   plugin.closeBundle();
-  assert.ok(existsSync(path.join(root, "dist", "tinypagefind.index")));
-  assert.ok(existsSync(path.join(root, "dist", "tinypagefind.index.gz")));
+  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index")));
+  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index.gz")));
 });

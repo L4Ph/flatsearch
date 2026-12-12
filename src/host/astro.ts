@@ -11,12 +11,12 @@ interface BuildDoneArgs {
  * guessing at Vite's `closeBundle` ordering.
  *
  *   // astro.config.mjs
- *   import { tinypagefind } from 'tinypagefind/astro';
- *   export default { integrations: [tinypagefind()] };
+ *   import { flatsearch } from 'flatsearch/astro';
+ *   export default { integrations: [flatsearch()] };
  */
-export function tinypagefind(opts: PluginOptions = {}) {
+export function flatsearch(opts: PluginOptions = {}) {
   return {
-    name: "tinypagefind",
+    name: "flatsearch",
     hooks: {
       "astro:build:done": ({ dir }: BuildDoneArgs) => {
         report(emitIndex(fileURLToPath(dir), opts), opts.silent);
@@ -25,4 +25,4 @@ export function tinypagefind(opts: PluginOptions = {}) {
   };
 }
 
-export default tinypagefind;
+export default flatsearch;

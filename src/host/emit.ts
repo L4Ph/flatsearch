@@ -23,9 +23,9 @@ export function emitIndex(
 ): { file: string; bytes: number; docs: number; terms: number; ms: number } {
   const started = performance.now();
   const docs = loadSite(outDir);
-  if (docs.length === 0) throw new Error(`tinypagefind: no HTML under ${outDir}`);
+  if (docs.length === 0) throw new Error(`flatsearch: no HTML under ${outDir}`);
   const built = buildIndex(docs, opts);
-  const file = path.join(outDir, opts.outFile ?? "tinypagefind.index");
+  const file = path.join(outDir, opts.outFile ?? "flatsearch.index");
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, built.bytes);
   if (opts.pregzip === true)
@@ -43,6 +43,6 @@ export function report(result: ReturnType<typeof emitIndex>, silent?: boolean) {
   if (silent === true) return;
   const kb = (result.bytes / 1024).toFixed(1);
   console.log(
-    `tinypagefind: ${result.docs} pages, ${result.terms} terms -> ${result.file} (${kb} KB, ${result.ms.toFixed(0)} ms)`,
+    `flatsearch: ${result.docs} pages, ${result.terms} terms -> ${result.file} (${kb} KB, ${result.ms.toFixed(0)} ms)`,
   );
 }

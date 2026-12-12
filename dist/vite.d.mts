@@ -11,13 +11,13 @@ interface ResolvedConfig {
  * writes the index next to it.
  *
  *   // vite.config.ts
- *   import { tinypagefind } from 'tinypagefind/vite';
- *   export default { plugins: [tinypagefind()] };
+ *   import { flatsearch } from 'flatsearch/vite';
+ *   export default { plugins: [flatsearch()] };
  */
-export declare function tinypagefind(opts?: PluginOptions): {
+export declare function flatsearch(opts?: PluginOptions): {
   name: string;
   apply: "build";
   configResolved(config: ResolvedConfig): void;
   closeBundle(): void;
 };
-export { tinypagefind as default };
+export { flatsearch as default };

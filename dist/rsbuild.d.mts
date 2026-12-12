@@ -9,7 +9,7 @@ interface RsbuildApi {
  * Rsbuild plugin.
  *
  *   // rsbuild.config.ts
- *   import { pluginTinypagefind } from 'tinypagefind/rsbuild';
+ *   import { pluginTinypagefind } from 'flatsearch/rsbuild';
  *   export default { plugins: [pluginTinypagefind()] };
  */
 export declare function pluginTinypagefind(opts?: PluginOptions): {

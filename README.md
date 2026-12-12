@@ -1,4 +1,4 @@
-# tinypagefind
+# yet-another-pagefind
 
 静的サイトの全文検索。ビルド時に索引を作り、ブラウザでは数 KB のランタイムで動く。
 
@@ -20,38 +20,96 @@ Pagefind との比較（同じサイト・同じ `<main>` 抽出）:
 
 ```ts
 // vite.config.ts
-import { tinypagefind } from "tinypagefind/vite";
-export default { plugins: [tinypagefind()] };
+import { flatsearch } from "yet-another-pagefind/vite";
+export default { plugins: [flatsearch()] };
 ```
 
 ```js
 // astro.config.mjs
-import { tinypagefind } from "tinypagefind/astro";
-export default { integrations: [tinypagefind()] };
+import { flatsearch } from "yet-another-pagefind/astro";
+export default { integrations: [flatsearch()] };
 ```
 
 ```ts
 // rsbuild.config.ts
-import { pluginTinypagefind } from "tinypagefind/rsbuild";
+import { pluginTinypagefind } from "yet-another-pagefind/rsbuild";
 export default { plugins: [pluginTinypagefind()] };
 ```
 
-ビルド後に `tinypagefind.index` が出力ディレクトリに書き出される。
+ビルド後に `ya-pagefind.index` が出力ディレクトリに書き出される。
 
 オプション: `outFile` / `text`（既定 true）/ `positions`（既定 false）/ `pregzip`（`.gz` も吐く）/ `silent`。
 
 ## クライアント
 
 ```ts
-import { loadIndex, createSearch } from "tinypagefind";
+import { loadIndex, createSearch } from "yet-another-pagefind";
 
-const reader = await loadIndex("/tinypagefind.index");
+const reader = await loadIndex("/ya-pagefind.index");
 const search = createSearch(reader);
 
 search.search("チケット 消費", { limit: 10 });
 search.search('"ログイン 画面"'); // フレーズ
 search.search("解約", { proximity: true }); // 近接ブースト
 ```
+
+## 使い方の3段階
+
+コアは headless。`search()` がプレーンなオブジェクトを返すので、描画は呼ぶ側の自由。
+
+### 1. headless（追加 0 kB）
+
+```ts
+import { loadIndex, createSearch } from "yet-another-pagefind";
+
+const search = createSearch(await loadIndex("/ya-pagefind.index"));
+const hits = search.search("チケット 消費", { limit: 10 });
+// [{ url, title, lang, score, excerpt: "…<mark>チケット</mark>…" }]
+```
+
+### 2. React（+0.5 kB）
+
+```tsx
+import { useSearch } from "flatsearch/react";
+
+function Search({ query }: { query: string }) {
+  const { results, loading, error } = useSearch(query, { index: "/flatsearch.index" });
+  if (loading) return <p>読み込み中…</p>;
+  if (error) return <p>検索できません</p>;
+  return (
+    <ul>
+      {results.map((hit) => (
+        <li key={hit.url}>
+          <a href={hit.url}>{hit.title}</a>
+          <span dangerouslySetInnerHTML={{ __html: hit.excerpt }} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+`react` は **optional な peer dependency**。`flatsearch/react` を import した人だけが
+React を要求され、コアには一切依存が入らない。
+
+### 3. DOM widget（+2.2 kB）
+
+**アクセシビリティの参照実装**として別エントリに置いている。インポートした人だけが払う。
+
+```ts
+import { mountSearch } from "yet-another-pagefind/ui";
+
+mountSearch(document.querySelector("#search"), {
+  index: "/ya-pagefind.index",
+  placeholder: "検索",
+  onSelect: (hit) => console.log(hit.url),
+});
+```
+
+combobox セマンティクス、`aria-activedescendant`、`aria-live` の件数通知、
+↑↓/Enter/Esc、デバウンス、フォーカス時の先読みまで入っている。
+見た目は CSS カスタムプロパティ（`--tpf-bg` / `--tpf-border` / `--tpf-highlight` /
+`--tpf-mark` / `--tpf-input-bg`）で差し替える。
 
 ## 設計
 
@@ -86,8 +144,10 @@ header: magic "TPF1" | version | flags | docCount | termCount | section table (8
 ## パッケージサイズ
 
 ```
-dist/index.mjs + dist/postings-*.mjs
-  23.4 kB raw / 8.3 kB gzip / 7.3 kB brotli
+dist/index.mjs + 共有チャンク
+  23.6 kB raw / 8.4 kB gzip
+dist/ui.mjs を足すと
+  29.7 kB raw / 10.6 kB gzip
 ```
 
 |                                        |                                        サイズ |
@@ -117,6 +177,8 @@ src/
     postings.ts     トークナイザと転置索引
     build.ts        索引ビルダー
     search.ts       BM25・フレーズ・近接・抜粋
+  ui/               参照 DOM ウィジェット（+2.2 kB）
+  react/            useSearch フック（react は optional peer、+0.5 kB）
   host/             ビルドマシンでのみ動く
     corpus.ts       HTML 抽出
     emit.ts         索引の書き出し

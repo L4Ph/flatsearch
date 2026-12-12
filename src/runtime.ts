@@ -18,7 +18,7 @@ const isGzip = (bytes: Uint8Array) => bytes.length > 2 && bytes[0] === 0x1f && b
 export async function decodeArtifact(bytes: Uint8Array): Promise<Uint8Array> {
   if (!isGzip(bytes)) return bytes;
   if (typeof DecompressionStream === "undefined") {
-    throw new TypeError("tinypagefind: gzip artifact but DecompressionStream is unavailable");
+    throw new TypeError("flatsearch: gzip artifact but DecompressionStream is unavailable");
   }
   const stream = new Blob([bytes.slice().buffer])
     .stream()
@@ -29,6 +29,6 @@ export async function decodeArtifact(bytes: Uint8Array): Promise<Uint8Array> {
 /** Fetch, decode and open an artifact. */
 export async function loadIndex(url: string, init?: RequestInit): Promise<Reader> {
   const res = await fetch(url, init);
-  if (!res.ok) throw new Error(`tinypagefind: ${res.status} ${res.statusText} for ${url}`);
+  if (!res.ok) throw new Error(`flatsearch: ${res.status} ${res.statusText} for ${url}`);
   return openIndex(await decodeArtifact(new Uint8Array(await res.arrayBuffer())));
 }

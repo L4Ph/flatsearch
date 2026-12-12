@@ -16,6 +16,8 @@ export default defineConfig({
       vite: "src/host/vite.ts",
       astro: "src/host/astro.ts",
       rsbuild: "src/host/rsbuild.ts",
+      ui: "src/ui/index.ts",
+      react: "src/react/index.ts",
     },
     dts: true,
     format: ["esm"],

@@ -28,10 +28,7 @@ interface BuildResult {
  */
 declare function buildIndex(docs: Doc[], opts?: BuildOptions): BuildResult;
 /** Convenience for tests: build, then open. */
-declare function buildAndOpen(
-  docs: Doc[],
-  opts?: BuildOptions,
-): {
+declare function buildAndOpen(docs: Doc[], opts?: BuildOptions): {
   reader: Reader;
   result: BuildResult;
 };
