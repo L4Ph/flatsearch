@@ -16,7 +16,6 @@ export default defineConfig({
       vite: "src/host/vite.ts",
       astro: "src/host/astro.ts",
       rsbuild: "src/host/rsbuild.ts",
-      ui: "src/ui/index.ts",
       react: "src/react/index.tsx",
       "react/headless": "src/react/use-search.ts",
     },

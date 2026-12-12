@@ -18,9 +18,9 @@ const hits = search.search("ticket refund");
   runs queries in memory.
 - **It ships the page text, not positions.** Phrase checks, highlighting and
   proximity ranking are computed from the text, so there is nothing positional
-  to store. See [docs/RESULTS.md](docs/RESULTS.md) §4–5.
-- **Headless by default.** `search()` returns plain objects. A React component
-  and a DOM widget are separate, optional entry points.
+  to store.
+- **Headless by default.** `search()` returns plain objects. The React
+  component is a separate, optional entry point.
 
 ## Difference from Pagefind
 
@@ -39,7 +39,7 @@ Same site, same `<main>` extraction, 149 pages, 4 languages:
 Not on npm yet. Install from the repository until it is published:
 
 ```sh
-npm install github:katsuyuki-karasawa/flatsearch
+npm install github:L4Ph/flatsearch
 ```
 
 ## Usage
@@ -83,30 +83,10 @@ search.search("query", { proximity: true });
 ```tsx
 import { SearchBox } from "flatsearch/react";
 
-<SearchBox index="/flatsearch.index" />;
+export function Header() {
+  return <SearchBox index="/flatsearch.index" />;
+}
 ```
 
 `react` is an optional peer dependency. Use `flatsearch/react/headless` for the
 `useSearch` hook without the component.
-
-### DOM widget
-
-```ts
-import { mountSearch } from "flatsearch/ui";
-
-mountSearch(document.querySelector("#search"), { index: "/flatsearch.index" });
-```
-
-## Docs
-
-- [docs/RESULTS.md](docs/RESULTS.md) — measurements, rejected designs, and why
-- [AGENTS.md](AGENTS.md) — toolchain notes for coding agents
-
-## Development
-
-```sh
-vp install
-vp check   # format, lint (type-aware), typecheck
-vp test
-vp run bench
-```

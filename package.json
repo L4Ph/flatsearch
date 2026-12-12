@@ -3,6 +3,10 @@
   "version": "0.0.1",
   "private": true,
   "description": "Static full-text search with a build-time synthesized index",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/L4Ph/flatsearch.git"
+  },
   "files": [
     "dist"
   ],
@@ -29,10 +33,6 @@
     "./build": {
       "types": "./dist/build.d.mts",
       "import": "./dist/build.mjs"
-    },
-    "./ui": {
-      "types": "./dist/ui.d.mts",
-      "import": "./dist/ui.mjs"
     },
     "./react": {
       "types": "./dist/react.d.mts",

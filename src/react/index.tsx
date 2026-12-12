@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { SearchResult } from "../runtime.ts";
-import { DEFAULT_MESSAGES, ensureStyle, step, type WidgetMessages } from "../ui/shared.ts";
+import { DEFAULT_MESSAGES, ensureStyle, step, type WidgetMessages } from "./shared.ts";
 import { useSearch, type UseSearchOptions } from "./use-search.ts";
 
 export { useSearch, type UseSearchOptions, type UseSearchState } from "./use-search.ts";

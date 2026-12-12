@@ -1,4 +1,7 @@
-/** Styles shared by the DOM widget and the React component. */
+/**
+ * Markup contract and strings for the React component. The class names are the
+ * public styling surface, so they are deliberately plain.
+ */
 export const WIDGET_STYLE = `
 .tpf{position:relative}
 .tpf-input{box-sizing:border-box;width:100%;padding:.5rem .7rem;font:inherit;color:inherit;background:var(--tpf-input-bg,#fff);border:1px solid var(--tpf-border,#c9ced6);border-radius:6px}
@@ -14,12 +17,9 @@ export const WIDGET_STYLE = `
 
 let injected = false;
 
-/** Injects the widget stylesheet once per document. */
+/** Injects the stylesheet once per document. */
 export function ensureStyle(doc: Document): void {
-  if (injected || doc.querySelector("style[data-flatsearch]")) {
-    injected = true;
-    return;
-  }
+  if (injected) return;
   injected = true;
   const style = doc.createElement("style");
   style.dataset.flatsearch = "";
@@ -27,7 +27,7 @@ export function ensureStyle(doc: Document): void {
   doc.head.append(style);
 }
 
-/** Wraps around the option list for arrow keys. */
+/** Wraps around the result list for arrow keys. */
 export function step(current: number, length: number, delta: number): number {
   if (length === 0) return -1;
   return (current + delta + length) % length;
