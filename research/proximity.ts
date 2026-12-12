@@ -13,7 +13,7 @@
  */
 import os from "node:os";
 import path from "node:path";
-import { loadSite } from "../src/node/corpus.ts";
+import { loadSite } from "../src/host/corpus.ts";
 import { icuTokenizer } from "../src/core/postings.ts";
 
 const args = process.argv.slice(2);

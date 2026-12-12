@@ -1,4 +1,4 @@
-import { emitIndex, report, type PluginOptions } from "../node/emit.ts";
+import { emitIndex, report, type PluginOptions } from "./emit.ts";
 
 interface RsbuildApi {
   context: { distPath: string };

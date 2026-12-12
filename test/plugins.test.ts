@@ -4,9 +4,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { tinypagefind as vite } from "../src/adapters/vite.ts";
-import { tinypagefind as astro } from "../src/adapters/astro.ts";
-import { pluginTinypagefind as rsbuild } from "../src/adapters/rsbuild.ts";
+import { tinypagefind as vite } from "../src/host/vite.ts";
+import { tinypagefind as astro } from "../src/host/astro.ts";
+import { pluginTinypagefind as rsbuild } from "../src/host/rsbuild.ts";
 
 const PAGE = `<!doctype html><html lang="ja"><head><title>検索の設計</title></head>
 <body><main>転置インデックスと圧縮の話。検索エンジンの設計について説明します。</main></body></html>`;

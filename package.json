@@ -6,9 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./src/runtime.ts",
-    "./vite": "./src/adapters/vite.ts",
-    "./astro": "./src/adapters/astro.ts",
-    "./rsbuild": "./src/adapters/rsbuild.ts",
+    "./vite": "./src/host/vite.ts",
+    "./astro": "./src/host/astro.ts",
+    "./rsbuild": "./src/host/rsbuild.ts",
     "./build": "./src/core/build.ts"
   },
   "scripts": {

@@ -10,7 +10,7 @@
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
-import { loadSite } from "../src/node/corpus.ts";
+import { loadSite } from "../src/host/corpus.ts";
 import { buildPostings, icuTokenizer } from "../src/core/postings.ts";
 import { BY_ID } from "./encodings.ts";
 import { writeVarint } from "../src/core/bitio.ts";
@@ -107,11 +107,9 @@ const index = new Map<string, number[]>();
     prev = prev.slice(0, prefix) + suffix;
     decodedTerms.push(prev);
   }
-  let dfTotal = 0;
   for (let i = 0; i < terms.length; i++) {
     const n = readVarint();
     dfArr.push(n);
-    dfTotal += n;
   }
   let pp = dp;
   for (let i = 0; i < decodedTerms.length; i++) {
@@ -131,7 +129,6 @@ const index = new Map<string, number[]>();
     }
     index.set(decodedTerms[i], ids);
   }
-  void dfTotal;
 }
 const tDecode = performance.now() - t;
 console.log(`decompress ${tDecompress.toFixed(1)} ms`);

@@ -6,7 +6,7 @@
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
-import { loadSite } from "../src/node/corpus.ts";
+import { loadSite } from "../src/host/corpus.ts";
 import { buildPostings, icuTokenizer } from "../src/core/postings.ts";
 import { buildDawg, serialize as serDawg, open as openDawg } from "./dawg.ts";
 import { buildTrie, pack as packPDT, serialize as serPDT } from "../src/core/pdt.ts";

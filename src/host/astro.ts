@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { emitIndex, report, type PluginOptions } from "../node/emit.ts";
+import { emitIndex, report, type PluginOptions } from "./emit.ts";
 
 interface BuildDoneArgs {
   dir: URL;

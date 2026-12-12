@@ -215,7 +215,6 @@ export function open(bytes: Uint8Array): OpenedPDT {
   const descendPrefix = (key: string) => {
     let pos = 0;
     let node = -1;
-    let exact = true;
     while (pos < key.length) {
       let hit = -1;
       for (const c of children(node)) {
@@ -232,9 +231,7 @@ export function open(bytes: Uint8Array): OpenedPDT {
       }
       if (hit < 0) return null;
       node = hit;
-      exact = pos >= key.length;
     }
-    void exact;
     return node;
   };
 

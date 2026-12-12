@@ -95,10 +95,10 @@ src/
     postings.ts     トークナイザと転置索引
     build.ts        索引ビルダー
     search.ts       BM25・フレーズ・近接・抜粋
-  node/             ビルド時のみ
+  host/             ビルドマシンでのみ動く
     corpus.ts       HTML 抽出
     emit.ts         索引の書き出し
-  adapters/         vite / astro / rsbuild
+    vite.ts / astro.ts / rsbuild.ts
 research/          計測スクリプトと、測って採用しなかった実装
 test/              vitest
 ```

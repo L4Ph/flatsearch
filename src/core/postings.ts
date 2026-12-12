@@ -1,4 +1,4 @@
-import type { Doc } from "../node/corpus.ts";
+import type { Doc } from "../host/corpus.ts";
 
 export interface DocPosting {
   /** Document index. */

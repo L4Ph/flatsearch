@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { loadSite } from "../src/node/corpus.ts";
+import { loadSite } from "../src/host/corpus.ts";
 import { buildIndex } from "../src/core/build.ts";
 import { openIndex } from "../src/core/format.ts";
 import { createSearch } from "../src/core/search.ts";
@@ -32,10 +32,8 @@ console.log(`artifact  ${(built.bytes.length / 1024).toFixed(1)} KB -> ${out}`);
 console.log(`terms     ${built.termCount}`);
 
 console.log(`\nsections`);
-let sum = 0;
 for (const [k, v] of Object.entries(built.stats)) {
   if (k === "total" || k === "header") continue;
-  sum += v;
   console.log(
     `  ${k.padEnd(11)} ${pad((v / 1024).toFixed(1), 8)} KB  ${((v / built.stats.total) * 100).toFixed(0)}%`,
   );

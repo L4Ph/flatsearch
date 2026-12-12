@@ -8,7 +8,7 @@
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
-import { loadSite } from "../src/node/corpus.ts";
+import { loadSite } from "../src/host/corpus.ts";
 import {
   buildPostings,
   icuTokenizer,
