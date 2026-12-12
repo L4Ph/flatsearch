@@ -18,7 +18,7 @@ export function tinypagefind(opts: PluginOptions = {}) {
   return {
     name: "tinypagefind",
     hooks: {
-      "astro:build:done": async ({ dir }: BuildDoneArgs) => {
+      "astro:build:done": ({ dir }: BuildDoneArgs) => {
         report(emitIndex(fileURLToPath(dir), opts), opts.silent);
       },
     },

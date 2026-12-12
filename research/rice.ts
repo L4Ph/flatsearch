@@ -12,7 +12,8 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { loadSite } from "../src/host/corpus.ts";
 import { buildPostings, icuTokenizer } from "../src/core/postings.ts";
-import { BitWriter, writeVarint, bitsNeeded } from "../src/core/bitio.ts";
+import { BitWriter } from "../src/core/bits.ts";
+import { writeVarint, bitsNeeded } from "../src/core/varint.ts";
 
 const SITE =
   process.argv[2] ?? process.env.SITE ?? path.join(os.homedir(), "git/copainter/docs-site/dist");

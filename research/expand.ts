@@ -37,7 +37,7 @@ export function fetchReadings(terms: string[], batch = 40): Readings {
         const parsed = extractJson(stdout) as Readings;
         for (const t of chunk) {
           const r = parsed[t];
-          if (typeof r === "string" && /^[\u3040-\u309fー]+$/.test(r)) out[t] = r;
+          if (typeof r === "string" && /^[\u3040-\u309Fー]+$/u.test(r)) out[t] = r;
         }
         break;
       } catch (e) {

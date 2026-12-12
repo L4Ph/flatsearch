@@ -18,7 +18,7 @@ const isGzip = (bytes: Uint8Array) => bytes.length > 2 && bytes[0] === 0x1f && b
 export async function decodeArtifact(bytes: Uint8Array): Promise<Uint8Array> {
   if (!isGzip(bytes)) return bytes;
   if (typeof DecompressionStream === "undefined") {
-    throw new Error("tinypagefind: gzip artifact but DecompressionStream is unavailable");
+    throw new TypeError("tinypagefind: gzip artifact but DecompressionStream is unavailable");
   }
   const stream = new Blob([bytes.slice().buffer])
     .stream()

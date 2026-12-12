@@ -16,7 +16,7 @@ export function pluginTinypagefind(opts: PluginOptions = {}) {
   return {
     name: "tinypagefind",
     setup(api: RsbuildApi) {
-      api.onAfterBuild(async () => {
+      api.onAfterBuild(() => {
         report(emitIndex(api.context.distPath, opts), opts.silent);
       });
     },

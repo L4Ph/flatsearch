@@ -19,25 +19,25 @@ function site(): string {
   return root;
 }
 
-test("vite plugin writes the index after the bundle", async () => {
+test("vite plugin writes the index after the bundle", () => {
   const root = site();
   const plugin = vite({ silent: true });
   plugin.configResolved({ root, build: { outDir: "dist" } });
-  await plugin.closeBundle();
+  plugin.closeBundle();
   const out = path.join(root, "dist", "tinypagefind.index");
   assert.ok(existsSync(out), out);
 });
 
-test("astro integration writes the index from astro:build:done", async () => {
+test("astro integration writes the index from astro:build:done", () => {
   const root = site();
   const integration = astro({ silent: true });
-  await integration.hooks["astro:build:done"]({
+  integration.hooks["astro:build:done"]({
     dir: pathToFileURL(path.join(root, "dist") + path.sep),
   });
   assert.ok(existsSync(path.join(root, "dist", "tinypagefind.index")));
 });
 
-test("rsbuild plugin writes the index after the build", async () => {
+test("rsbuild plugin writes the index after the build", () => {
   const root = site();
   const hooks: Array<() => void | Promise<void>> = [];
   const plugin = rsbuild({ silent: true });
@@ -48,7 +48,7 @@ test("rsbuild plugin writes the index after the build", async () => {
     },
   });
   assert.equal(hooks.length, 1);
-  await hooks[0]();
+  void hooks[0]();
   assert.ok(existsSync(path.join(root, "dist", "tinypagefind.index")));
 });
 
@@ -81,11 +81,11 @@ test("runtime: DecompressionStream handles a gzipped artifact", async () => {
   assert.equal(decoded.length, built.bytes.length);
 });
 
-test("plugin: pregzip writes a companion .gz", async () => {
+test("plugin: pregzip writes a companion .gz", () => {
   const root = site();
   const plugin = vite({ silent: true, pregzip: true });
   plugin.configResolved({ root, build: { outDir: "dist" } });
-  await plugin.closeBundle();
+  plugin.closeBundle();
   assert.ok(existsSync(path.join(root, "dist", "tinypagefind.index")));
   assert.ok(existsSync(path.join(root, "dist", "tinypagefind.index.gz")));
 });

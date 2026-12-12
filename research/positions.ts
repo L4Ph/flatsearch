@@ -1,4 +1,5 @@
-import { BitReader, BitWriter, writeVarint, VarintReader } from "../src/core/bitio.ts";
+import { BitReader, BitWriter } from "../src/core/bits.ts";
+import { writeVarint, VarintReader } from "../src/core/varint.ts";
 import { RangeEncoder, RangeDecoder } from "./rangecoder.ts";
 
 /**

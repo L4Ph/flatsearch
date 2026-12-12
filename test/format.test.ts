@@ -2,9 +2,9 @@ import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { buildAndOpen } from "../src/core/build.ts";
 import { createSearch } from "../src/core/search.ts";
-import type { SourceDoc } from "../src/core/format.ts";
+import type { Doc } from "../src/core/doc.ts";
 
-const DOCS: SourceDoc[] = [
+const DOCS: Doc[] = [
   {
     url: "/guide/start/",
     title: "はじめかた",

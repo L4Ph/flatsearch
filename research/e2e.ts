@@ -53,7 +53,7 @@ for (const q of examples) {
   console.log(`\nquery "${q}"  ${hits.length} hits  ${ms.toFixed(1)} ms`);
   for (const h of hits) {
     console.log(`  ${h.url}  ${h.title}`);
-    console.log(`    ${h.excerpt.replace(/\s+/g, " ").slice(0, 110)}`);
+    console.log(`    ${h.excerpt.replaceAll(/\s+/gu, " ").slice(0, 110)}`);
   }
 }
 

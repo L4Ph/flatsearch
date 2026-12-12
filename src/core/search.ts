@@ -25,98 +25,165 @@ const K1 = 1.2;
 const B = 0.75;
 const EXCERPT_BEFORE = 80;
 const EXCERPT_AFTER = 160;
-/** Candidates re-scored with real term frequencies. */
 const DEFAULT_RERANK = 60;
+const TOKEN_CACHE_MAX = 512;
 
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+interface Candidate {
+  doc: number;
+  score: number;
+}
+
+interface Context {
+  reader: Reader;
+  tokenizer: Tokenizer;
+  docCount: number;
+  avgLength: number;
+  tokensOf(doc: number): string[];
+}
+
+interface FirstPass {
+  scores: Float64Array;
+  df: Map<string, number>;
+  /** Document ids with a non-zero score, best first. */
+  candidates: number[];
+}
+
+function makeTokenCache(reader: Reader, tokenizer: Tokenizer): (doc: number) => string[] {
+  const cache = new Map<number, string[]>();
+  return (doc) => {
+    const hit = cache.get(doc);
+    if (hit) return hit;
+    const tokens = tokenizer.tokenize(reader.text(doc));
+    if (cache.size >= TOKEN_CACHE_MAX) {
+      const oldest = cache.keys().next();
+      if (oldest.done !== true) cache.delete(oldest.value);
+    }
+    cache.set(doc, tokens);
+    return tokens;
+  };
+}
+
+/**
+ * Pass 1: document-level presence with idf weighting. No term frequencies are
+ * stored in the artifact, so the first pass only ranks documents by which query
+ * terms they contain.
+ */
+function firstPass(ctx: Context, terms: string[]): FirstPass {
+  const scores = new Float64Array(ctx.docCount);
+  const df = new Map<string, number>();
+  for (const term of terms) {
+    const ids = ctx.reader.postings(term);
+    if (!ids) continue;
+    df.set(term, ids.length);
+    const idf = Math.log(1 + (ctx.docCount - ids.length + 0.5) / (ids.length + 0.5));
+    for (const doc of ids) scores[doc] += idf;
+  }
+  const candidates: number[] = [];
+  for (let doc = 0; doc < ctx.docCount; doc++) if (scores[doc] > 0) candidates.push(doc);
+  candidates.sort((a, b) => scores[b] - scores[a]);
+  return { scores, df, candidates };
+}
+
+/** BM25 with real term frequencies, read back from the candidate's text. */
+function bm25(
+  ctx: Context,
+  doc: number,
+  terms: string[],
+  df: Map<string, number>,
+  tokens: string[],
+): number {
+  const dl = tokens.length || 1;
+  let score = 0;
+  for (const term of terms) {
+    let tf = 0;
+    for (const token of tokens) if (token === term) tf++;
+    if (tf === 0) continue;
+    const n = df.get(term) ?? ctx.docCount;
+    const idf = Math.log(1 + (ctx.docCount - n + 0.5) / (n + 0.5));
+    score += idf * ((tf * (K1 + 1)) / (tf + K1 * (1 - B + (B * dl) / ctx.avgLength)));
+  }
+  return score;
+}
+
+interface RerankInput {
+  terms: string[];
+  phrases: string[][];
+  df: Map<string, number>;
+  pool: number[];
+  proximity: boolean;
+}
+
+/** Pass 2: re-score candidates with tf, drop documents that miss a phrase, and
+ *  optionally boost documents where the query terms sit close together. */
+function rerank(ctx: Context, input: RerankInput): Candidate[] {
+  const { terms, phrases, df, pool, proximity } = input;
+  const out: Candidate[] = [];
+  for (const doc of pool) {
+    const tokens = ctx.tokensOf(doc);
+    if (phrases.length > 0 && !phrases.every((phrase) => containsSequence(tokens, phrase)))
+      continue;
+    let score = bm25(ctx, doc, terms, df, tokens);
+    if (proximity && terms.length > 1) {
+      const span = minSpan(tokens, terms);
+      if (span !== null) score *= 1 + 2 / span;
+    }
+    out.push({ doc, score });
+  }
+  out.sort((a, b) => b.score - a.score);
+  return out;
+}
+
+function toResult(
+  ctx: Context,
+  candidate: Candidate,
+  terms: string[],
+  phrases: string[][],
+  hasText: boolean,
+): SearchResult {
+  const meta = ctx.reader.doc(candidate.doc);
+  return {
+    url: meta.url,
+    title: meta.title,
+    lang: meta.lang,
+    score: candidate.score,
+    excerpt: hasText ? makeExcerpt(ctx.reader.text(candidate.doc), terms, phrases) : "",
+  };
+}
+
+function runQuery(ctx: Context, query: string, opts: SearchOptions): SearchResult[] {
+  const limit = opts.limit ?? 10;
+  const depth = opts.rerankDepth ?? DEFAULT_RERANK;
+  const { terms, phrases } = parseQuery(query, ctx.tokenizer);
+  if (terms.length === 0 && phrases.length === 0) return [];
+
+  const first = firstPass(ctx, terms);
+  const hasText = (ctx.reader.flags & 1) !== 0;
+  const poolSize = hasText ? Math.min(first.candidates.length, Math.max(limit * 4, depth)) : limit;
+  const pool = first.candidates.slice(0, poolSize);
+
+  const ranked = hasText
+    ? rerank(ctx, { terms, phrases, df: first.df, pool, proximity: opts.proximity === true })
+    : pool.map((doc) => ({ doc, score: first.scores[doc] }));
+
+  return ranked
+    .slice(0, limit)
+    .map((candidate) => toResult(ctx, candidate, terms, phrases, hasText));
+}
 
 export function createSearch(
   reader: Reader,
   tokenizer: Tokenizer = icuTokenizer({ dropParticles: true }),
 ): Search {
-  const N = reader.docCount;
-  const avg = reader.avgLength;
-  // Tokenising a document is the expensive part of a query, and the same
-  // documents come up again while the user types, so keep a bounded cache.
-  const tokenCache = new Map<number, string[]>();
-  const CACHE_MAX = 512;
-  const tokensOf = (d: number): string[] => {
-    const hit = tokenCache.get(d);
-    if (hit) return hit;
-    const tokens = tokenizer.tokenize(reader.text(d));
-    if (tokenCache.size >= CACHE_MAX) tokenCache.delete(tokenCache.keys().next().value as number);
-    tokenCache.set(d, tokens);
-    return tokens;
+  const ctx: Context = {
+    reader,
+    tokenizer,
+    docCount: reader.docCount,
+    avgLength: reader.avgLength,
+    tokensOf: makeTokenCache(reader, tokenizer),
   };
-
   return {
     search(query, opts = {}) {
-      const limit = opts.limit ?? 10;
-      const depth = opts.rerankDepth ?? DEFAULT_RERANK;
-      const { terms, phrases } = parseQuery(query, tokenizer);
-      if (terms.length === 0 && phrases.length === 0) return [];
-
-      // Pass 1: presence-based BM25 (idf only) over the document-level postings.
-      const scores = new Float64Array(N);
-      const df = new Map<string, number>();
-      for (const term of terms) {
-        const ids = reader.postings(term);
-        if (!ids) continue;
-        df.set(term, ids.length);
-        const idf = Math.log(1 + (N - ids.length + 0.5) / (ids.length + 0.5));
-        for (const d of ids) scores[d] += idf;
-      }
-      let candidates: number[] = [];
-      for (let d = 0; d < N; d++) if (scores[d] > 0) candidates.push(d);
-      candidates.sort((a, b) => scores[b] - scores[a]);
-
-      const hasText = (reader.flags & 1) !== 0;
-      const poolSize = hasText ? Math.min(candidates.length, Math.max(limit * 4, depth)) : limit;
-      const pool = candidates.slice(0, poolSize);
-
-      // Pass 2: real term frequencies, phrase check and proximity all need the
-      // text, and the tokenizer keeps query and document tokens comparable.
-      const scored: Array<{ doc: number; score: number }> = [];
-      for (const d of pool) {
-        if (!hasText) {
-          scored.push({ doc: d, score: scores[d] });
-          continue;
-        }
-        const tokens = tokensOf(d);
-        if (phrases.length > 0 && !phrases.every((p) => containsSequence(tokens, p))) continue;
-        const dl = tokens.length || 1;
-        let score = 0;
-        for (const term of terms) {
-          let tf = 0;
-          for (const t of tokens) if (t === term) tf++;
-          if (!tf) continue;
-          const n = df.get(term) ?? N;
-          const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
-          score += idf * ((tf * (K1 + 1)) / (tf + K1 * (1 - B + (B * dl) / avg)));
-        }
-        if (opts.proximity && terms.length > 1) {
-          const span = minSpan(tokens, terms);
-          if (span !== null) score *= 1 + 2 / span;
-        }
-        scored.push({ doc: d, score });
-      }
-      scored.sort((a, b) => b.score - a.score);
-      if (scored.length >= limit) {
-        return scored.slice(0, limit).map(toResult);
-      }
-      return scored.map(toResult);
-
-      function toResult({ doc: d, score }: { doc: number; score: number }): SearchResult {
-        const meta = reader.doc(d);
-        return {
-          url: meta.url,
-          title: meta.title,
-          lang: meta.lang,
-          score,
-          excerpt: hasText ? makeExcerpt(reader.text(d), terms, phrases) : "",
-        };
-      }
+      return runQuery(ctx, query, opts);
     },
   };
 }
@@ -124,22 +191,17 @@ export function createSearch(
 function parseQuery(query: string, tokenizer: Tokenizer): { terms: string[]; phrases: string[][] } {
   const terms: string[] = [];
   const phrases: string[][] = [];
-  const re = /"([^"]+)"|(\S+)/g;
-  for (const m of query.matchAll(re)) {
-    if (m[1]) {
-      const toks = tokenizer.tokenize(m[1]);
-      if (toks.length > 0) phrases.push(toks);
-      for (const t of toks) terms.push(t);
-    } else if (m[2]) {
-      for (const t of tokenizer.tokenize(m[2])) terms.push(t);
+  const pattern = /"([^"]+)"|(\S+)/gu;
+  for (const match of query.matchAll(pattern)) {
+    if (match[1]) {
+      const tokens = tokenizer.tokenize(match[1]);
+      if (tokens.length > 0) phrases.push(tokens);
+      for (const token of tokens) terms.push(token);
+    } else if (match[2]) {
+      for (const token of tokenizer.tokenize(match[2])) terms.push(token);
     }
   }
   return { terms: [...new Set(terms)], phrases };
-}
-
-/** Tokenizer-agnostic phrase check: compare on a normalized, space-joined form. */
-function normalizeText(s: string): string {
-  return s.normalize("NFKC").toLowerCase();
 }
 
 /** True when `seq` occurs as a contiguous token subsequence of `tokens`. */
@@ -153,49 +215,64 @@ function containsSequence(tokens: string[], seq: string[]): boolean {
 }
 
 function minSpan(tokens: string[], terms: string[]): number | null {
-  type Item = { pos: number; tag: number };
-  const items: Item[] = [];
-  const index = new Map(terms.map((t, i) => [t, i]));
-  tokens.forEach((t, i) => {
-    const tag = index.get(t);
-    if (tag !== undefined) items.push({ pos: i, tag });
+  const tagOf = new Map(terms.map((term, index) => [term, index]));
+  const items: Array<{ pos: number; tag: number }> = [];
+  tokens.forEach((token, pos) => {
+    const tag = tagOf.get(token);
+    if (tag !== undefined) items.push({ pos, tag });
   });
   if (items.length < terms.length) return null;
-  const count = new Map<number, number>();
-  let have = 0;
-  let best = Infinity;
+  const seen = new Map<number, number>();
+  let distinct = 0;
+  let best = Number.POSITIVE_INFINITY;
   let left = 0;
   for (let right = 0; right < items.length; right++) {
-    const c = (count.get(items[right].tag) ?? 0) + 1;
-    count.set(items[right].tag, c);
-    if (c === 1) have++;
-    while (have === terms.length) {
+    const tag = items[right].tag;
+    const next = (seen.get(tag) ?? 0) + 1;
+    seen.set(tag, next);
+    if (next === 1) distinct++;
+    while (distinct === terms.length) {
       best = Math.min(best, items[right].pos - items[left].pos + 1);
-      const lt = items[left].tag;
-      const lc = (count.get(lt) ?? 0) - 1;
-      count.set(lt, lc);
-      if (lc === 0) have--;
+      const leftTag = items[left].tag;
+      const leftCount = (seen.get(leftTag) ?? 0) - 1;
+      seen.set(leftTag, leftCount);
+      if (leftCount === 0) distinct--;
       left++;
     }
   }
   return Number.isFinite(best) ? best : null;
 }
 
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+};
+
+function escapeHtml(text: string): string {
+  return text.replaceAll(/[&<>"]/gu, (char) => HTML_ESCAPES[char] ?? char);
+}
+
+function escapeRegExp(text: string): string {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+}
+
 function makeExcerpt(text: string, terms: string[], phrases: string[][]): string {
-  const needles = [...phrases.map((p) => p.join(" ")), ...terms].filter(Boolean);
-  const hay = normalizeText(text);
+  const needles = [...phrases.map((phrase) => phrase.join(" ")), ...terms].filter(
+    (needle) => needle !== "",
+  );
+  const haystack = text.normalize("NFKC").toLowerCase();
   let at = -1;
-  for (const n of needles) {
-    const i = hay.indexOf(n);
-    if (i >= 0 && (at < 0 || i < at)) at = i;
+  for (const needle of needles) {
+    const index = haystack.indexOf(needle);
+    if (index >= 0 && (at < 0 || index < at)) at = index;
   }
   const from = Math.max(0, at - EXCERPT_BEFORE);
   const to = Math.min(text.length, Math.max(0, at) + EXCERPT_AFTER);
-  const slice = text.slice(from, to).trim();
-  const escaped = escapeHtml(slice);
-  const marked = escaped.replace(
-    new RegExp(`(${needles.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi"),
-    "<mark>$1</mark>",
-  );
-  return (from > 0 ? "…" : "") + marked + (to < text.length ? "…" : "");
+  const slice = escapeHtml(text.slice(from, to).trim());
+  if (needles.length === 0) return slice;
+  const pattern = new RegExp(`(${needles.map((needle) => escapeRegExp(needle)).join("|")})`, "giu");
+  const marked = slice.replaceAll(pattern, "<mark>$1</mark>");
+  return `${from > 0 ? "…" : ""}${marked}${to < text.length ? "…" : ""}`;
 }

@@ -1,4 +1,4 @@
-import { writeVarint, VarintReader } from "../src/core/bitio.ts";
+import { writeVarint, VarintReader } from "../src/core/varint.ts";
 
 /**
  * Path-compressed DAWG (minimal DFA with multi-character edge labels).
@@ -78,7 +78,7 @@ export function buildDawg(terms: string[]): Dawg {
   const seen = new Set<number>();
   const queue = [start];
   seen.add(start);
-  while (queue.length) {
+  while (queue.length > 0) {
     const s = queue.shift()!;
     order.push(s);
     for (const [, t] of states[s].kids) {
@@ -175,7 +175,7 @@ export function open(bytes: Uint8Array): OpenedDawg {
     nodeCount,
     has(term) {
       const hit = descend(term);
-      return !!hit && hit.done === false && terminal(hit.state);
+      return !!hit && !hit.done && terminal(hit.state);
     },
     completions(prefix, limit = 64) {
       const hit = descend(prefix);

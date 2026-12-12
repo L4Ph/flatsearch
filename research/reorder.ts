@@ -12,7 +12,7 @@ import zlib from "node:zlib";
 import { loadSite } from "../src/host/corpus.ts";
 import { buildPostings, icuTokenizer } from "../src/core/postings.ts";
 import { varint } from "./encodings.ts";
-import { writeVarint } from "../src/core/bitio.ts";
+import { writeVarint } from "../src/core/varint.ts";
 
 const SITE =
   process.argv[2] ?? process.env.SITE ?? path.join(os.homedir(), "git/copainter/docs-site/dist");
@@ -55,7 +55,7 @@ function greedyOrder(): number[] {
   while (order.length < n) {
     let pick = -1;
     let pickScore = -1;
-    const last = order[order.length - 1];
+    const last = order.at(-1) ?? start;
     for (let j = 0; j < n; j++) {
       if (used[j]) continue;
       const score = sim[last][j];

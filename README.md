@@ -90,8 +90,10 @@ src/
   runtime.ts        ブラウザのエントリ（node ビルトインなし）
   core/             共通コア
     format.ts       バイナリ形式（読み書き）
+    write.ts        索引の書き出し
     pdt.ts          path-decomposed trie
-    bitio.ts        varint とビット入出力
+    bits.ts         ビット入出力
+    varint.ts       LEB128 とビット幅
     postings.ts     トークナイザと転置索引
     build.ts        索引ビルダー
     search.ts       BM25・フレーズ・近接・抜粋
@@ -110,7 +112,12 @@ test/              vitest
 
 ```
 vp install
-vp check          # format + lint + typecheck
+vp check          # oxfmt + oxlint（type-aware）+ typecheck
 vp test
 vp run bench      # ビルド→検索の通し計測
 ```
+
+lint は `correctness` / `suspicious` / `perf` / `pedantic` を全部 error で有効にし、
+unicorn / typescript / import / promise / node / oxc のプラグインを入れている。
+行数やクラス数のような**大きさのヒューリスティクスだけ**を理由付きで切っている
+（`vite.config.ts` のコメント参照）。

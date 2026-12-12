@@ -28,7 +28,8 @@ export function emitIndex(
   const file = path.join(outDir, opts.outFile ?? "tinypagefind.index");
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, built.bytes);
-  if (opts.pregzip) fs.writeFileSync(`${file}.gz`, zlib.gzipSync(built.bytes, { level: 9 }));
+  if (opts.pregzip === true)
+    fs.writeFileSync(`${file}.gz`, zlib.gzipSync(built.bytes, { level: 9 }));
   return {
     file,
     bytes: built.bytes.length,
@@ -39,7 +40,7 @@ export function emitIndex(
 }
 
 export function report(result: ReturnType<typeof emitIndex>, silent?: boolean) {
-  if (silent) return;
+  if (silent === true) return;
   const kb = (result.bytes / 1024).toFixed(1);
   console.log(
     `tinypagefind: ${result.docs} pages, ${result.terms} terms -> ${result.file} (${kb} KB, ${result.ms.toFixed(0)} ms)`,

@@ -1,4 +1,5 @@
-import { BitReader, BitWriter, bitsNeeded, writeVarint, VarintReader } from "../src/core/bitio.ts";
+import { BitReader, BitWriter } from "../src/core/bits.ts";
+import { bitsNeeded, writeVarint, VarintReader } from "../src/core/varint.ts";
 
 /**
  * An encoder for one postings list. Every encoding is self-contained given

@@ -1,4 +1,4 @@
-import type { Doc } from "../host/corpus.ts";
+import type { Doc } from "./doc.ts";
 
 export interface DocPosting {
   /** Document index. */
@@ -49,8 +49,8 @@ export function icuTokenizer(opts: { dropParticles?: boolean } = {}): Tokenizer 
     tokenize(text) {
       const out: string[] = [];
       for (const s of seg.segment(text)) {
-        if (!s.isWordLike) continue;
-        if (opts.dropParticles && IGNORED.has(s.segment)) continue;
+        if (s.isWordLike !== true) continue;
+        if (opts.dropParticles === true && IGNORED.has(s.segment)) continue;
         out.push(s.segment.normalize("NFKC").toLowerCase());
       }
       return out;
@@ -62,15 +62,19 @@ export function icuTokenizer(opts: { dropParticles?: boolean } = {}): Tokenizer 
  * Character-class runs: CJK runs become overlapping bigrams, latin/digit runs
  * stay whole. Works without ICU and never requires build/runtime agreement.
  */
+const CJK = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u;
+const isCJK = (c: string): boolean => CJK.test(c);
+
 export function bigramTokenizer(): Tokenizer {
-  const isCJK = (c: string) => /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(c);
   return {
     id: "bigram",
     tokenize(text) {
       const s = text
         .normalize("NFKC")
         .toLowerCase()
-        .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+        .replaceAll(/[\u30A1-\u30F6]/gu, (c) =>
+          String.fromCodePoint((c.codePointAt(0) ?? 0) - 0x60),
+        );
       const out: string[] = [];
       let i = 0;
       while (i < s.length) {
@@ -84,9 +88,9 @@ export function bigramTokenizer(): Tokenizer {
           i = j;
           continue;
         }
-        if (/[a-z0-9]/.test(c)) {
+        if (/[a-z0-9]/u.test(c)) {
           let j = i;
-          while (j < s.length && /[a-z0-9_+#.-]/.test(s[j])) j++;
+          while (j < s.length && /[a-z0-9_+#.-]/u.test(s[j])) j++;
           out.push(s.slice(i, j));
           i = j;
           continue;
@@ -120,11 +124,11 @@ export function buildPostings(docs: Doc[], tokenizer: Tokenizer): Postings {
     docLengths.push(pos);
   });
   const terms = [...byTerm.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([term, m]) => ({
       term,
       postings: [...m.entries()]
-        .sort(([a], [b]) => a - b)
+        .toSorted(([a], [b]) => a - b)
         .map(([doc, positions]) => ({ doc, positions })),
     }));
   return { docs, terms, occurrences, vocabularySize: terms.length, docLengths };

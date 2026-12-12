@@ -25,11 +25,11 @@ export function tinypagefind(opts: PluginOptions = {}) {
         ? config.build.outDir
         : path.resolve(config.root, config.build.outDir);
     },
-    async closeBundle() {
+    closeBundle() {
       try {
         report(emitIndex(outDir, opts), opts.silent);
       } catch (err) {
-        if (opts.silent) return;
+        if (opts.silent === true) return;
         throw err;
       }
     },

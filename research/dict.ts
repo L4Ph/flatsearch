@@ -9,7 +9,7 @@ import zlib from "node:zlib";
 import { loadSite } from "../src/host/corpus.ts";
 import { buildPostings, icuTokenizer } from "../src/core/postings.ts";
 import { buildTrie, pack, serialize, open } from "../src/core/pdt.ts";
-import { writeVarint } from "../src/core/bitio.ts";
+import { writeVarint } from "../src/core/varint.ts";
 
 const SITE =
   process.argv[2] ?? process.env.SITE ?? path.join(os.homedir(), "git/copainter/docs-site/dist");

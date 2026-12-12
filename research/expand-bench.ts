@@ -33,7 +33,7 @@ const P = buildPostings(docs, icuTokenizer({ dropParticles: true }));
 const jaDocs = new Set(docs.map((d, i) => (d.lang === "ja" ? i : -1)).filter((i) => i >= 0));
 const jaTerms = P.terms
   .map((t, id) => ({ id, term: t.term, df: t.postings.filter((p) => jaDocs.has(p.doc)).length }))
-  .filter((t) => t.df > 1 && /[\u4e00-\u9fff]/.test(t.term))
+  .filter((t) => t.df > 1 && /[\u4E00-\u9FFF]/u.test(t.term))
   .sort((a, b) => b.df - a.df || a.term.localeCompare(b.term))
   .slice(0, LIMIT);
 
@@ -117,8 +117,8 @@ console.log(
     br(table) / Math.max(1, tested - baseHits)
   ).toFixed(1)} B brotli`,
 );
-if (misses.length) console.log(`examples rescued   ${misses.join(", ")}`);
-if (ambiguous.length) {
+if (misses.length > 0) console.log(`examples rescued   ${misses.join(", ")}`);
+if (ambiguous.length > 0) {
   console.log(`\nambiguous readings (fan-out):`);
   for (const e of ambiguous.slice(0, 6)) {
     console.log(`  ${e.reading} -> ${e.terms.map((t) => termById.get(t)).join(", ")}`);

@@ -16,7 +16,7 @@ import {
   type TermPostings,
 } from "../src/core/postings.ts";
 import { ENCODERS, for128, interpolative } from "./encodings.ts";
-import { writeVarint } from "../src/core/bitio.ts";
+import { writeVarint } from "../src/core/varint.ts";
 
 const SITE =
   process.argv[2] ?? process.env.SITE ?? path.join(os.homedir(), "git/copainter/docs-site/dist");
@@ -43,7 +43,7 @@ type Order = "alpha" | "grouped" | "df" | "dfdesc" | "firstdoc" | "sig";
 const byTerm = (a: Choice, b: Choice) => (a.term < b.term ? -1 : a.term > b.term ? 1 : 0);
 const CMP: Record<Order, (a: Choice, b: Choice) => number> = {
   alpha: byTerm,
-  grouped: (a, b) => (a.enc !== b.enc ? (a.enc < b.enc ? -1 : 1) : byTerm(a, b)),
+  grouped: (a, b) => (a.enc === b.enc ? byTerm(a, b) : a.enc < b.enc ? -1 : 1),
   df: (a, b) => (a.df ?? 0) - (b.df ?? 0) || byTerm(a, b),
   dfdesc: (a, b) => (b.df ?? 0) - (a.df ?? 0) || byTerm(a, b),
   firstdoc: (a, b) => (a.first ?? 0) - (b.first ?? 0) || (a.df ?? 0) - (b.df ?? 0),
@@ -164,20 +164,20 @@ function docIdBench(P: Postings) {
     rows.push({ name: `all:${e.id}`, r: assemble(all, "alpha") });
   }
   const rawMin = pick(fixed, (_c, b) => b.length);
-  rows.push({ name: "per-term raw-min", r: assemble(rawMin, "alpha"), note: distribution(rawMin) });
-  rows.push({ name: "  + grouped order", r: assemble(rawMin, "grouped") });
+  rows.push(
+    { name: "per-term raw-min", r: assemble(rawMin, "alpha"), note: distribution(rawMin) },
+    { name: "  + grouped order", r: assemble(rawMin, "grouped") },
+  );
 
   const soloBr = fixed.map((c) => {
     const scored = [...c.alts.entries()].map(([id, b]) => [id, br(b, 9), b] as const);
     scored.sort((a, b) => a[1] - b[1]);
     return { ...c, enc: scored[0][0], bytes: scored[0][2] };
   });
-  rows.push({
-    name: "per-term solo-brotli",
-    r: assemble(soloBr, "alpha"),
-    note: distribution(soloBr),
-  });
-  rows.push({ name: "  + grouped order", r: assemble(soloBr, "grouped") });
+  rows.push(
+    { name: "per-term solo-brotli", r: assemble(soloBr, "alpha"), note: distribution(soloBr) },
+    { name: "  + grouped order", r: assemble(soloBr, "grouped") },
+  );
 
   const allVint = fixed.map((c) => ({ ...c, enc: "vint", bytes: c.alts.get("vint")! }));
   for (const o of ["df", "dfdesc", "firstdoc", "sig"] as Order[]) {
@@ -210,8 +210,10 @@ function docIdBench(P: Postings) {
   }
 
   const g = greedy(rawMin, "alpha", 150);
-  rows.push({ name: "greedy global", r: assemble(g, "alpha"), note: distribution(g) });
-  rows.push({ name: "  + grouped order", r: assemble(g, "grouped") });
+  rows.push(
+    { name: "greedy global", r: assemble(g, "alpha"), note: distribution(g) },
+    { name: "  + grouped order", r: assemble(g, "grouped") },
+  );
 
   table(`doc-ID stream — ${P.docs.length} docs, ${P.terms.length} terms`, rows);
 }
@@ -337,8 +339,10 @@ function positionsBench(P: Postings) {
     };
   });
   const mix = assemble(chosen, "alpha");
-  rows.push({ name: "per-term raw-min", r: mix, note: distribution(chosen) });
-  rows.push({ name: "  + grouped order", r: assemble(chosen, "grouped") });
+  rows.push(
+    { name: "per-term raw-min", r: mix, note: distribution(chosen) },
+    { name: "  + grouped order", r: assemble(chosen, "grouped") },
+  );
 
   const colVint = chosen.map((c) => ({ ...c, enc: "B", bytes: c.alts.get("B")! }));
   for (const o of ["df", "dfdesc", "firstdoc", "sig"] as Order[]) {

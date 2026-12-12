@@ -13,7 +13,7 @@ import zlib from "node:zlib";
 import { loadSite } from "../src/host/corpus.ts";
 import { buildPostings, icuTokenizer } from "../src/core/postings.ts";
 import { varint } from "./encodings.ts";
-import { writeVarint } from "../src/core/bitio.ts";
+import { writeVarint } from "../src/core/varint.ts";
 import { encodePositionsEnum } from "./positions.ts";
 
 const SITE =

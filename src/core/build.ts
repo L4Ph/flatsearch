@@ -1,7 +1,9 @@
-import { writeVarint } from "./bitio.ts";
+import { writeVarint } from "./varint.ts";
 import { buildTrie, pack, serialize } from "./pdt.ts";
 import { buildPostings, icuTokenizer, type Tokenizer } from "./postings.ts";
-import { Flag, openIndex, writeIndex, type Reader, type SourceDoc } from "./format.ts";
+import { Flag, openIndex, type Reader } from "./format.ts";
+import { writeIndex } from "./write.ts";
+import type { Doc } from "./doc.ts";
 
 export interface BuildOptions {
   /** Ship the document text inside the artifact. Default true. */
@@ -25,7 +27,7 @@ export interface BuildResult {
  * No positions by default: with the text on the client they cost 38 KB and buy
  * nothing measurable (RESULTS.md sections 8-10).
  */
-export function buildIndex(docs: SourceDoc[], opts: BuildOptions = {}): BuildResult {
+export function buildIndex(docs: Doc[], opts: BuildOptions = {}): BuildResult {
   const started = performance.now();
   const tokenizer = opts.tokenizer ?? icuTokenizer({ dropParticles: true });
   const withText = opts.text ?? true;
@@ -75,7 +77,7 @@ export function buildIndex(docs: SourceDoc[], opts: BuildOptions = {}): BuildRes
 
 /** Convenience for tests: build, then open. */
 export function buildAndOpen(
-  docs: SourceDoc[],
+  docs: Doc[],
   opts: BuildOptions = {},
 ): { reader: Reader; result: BuildResult } {
   const result = buildIndex(docs, opts);

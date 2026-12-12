@@ -13,7 +13,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { loadSite } from "../src/host/corpus.ts";
 import { icuTokenizer } from "../src/core/postings.ts";
-import { writeVarint } from "../src/core/bitio.ts";
+import { writeVarint } from "../src/core/varint.ts";
 import { encodePositionsEnum } from "./positions.ts";
 
 const args = process.argv.slice(2);
@@ -240,7 +240,7 @@ for (const r of rows) {
       : r.label === "documents only"
         ? "doc"
         : Number(r.label.split(" ")[1]);
-  const size = positionsSize(mode as "exact" | number | "doc");
+  const size = positionsSize(mode);
   console.log(
     `${r.label.padEnd(15)}${pad(r.pAt10.toFixed(3), 8)}${pad(r.rAt10.toFixed(3), 8)}${pad(r.p50, 11)}${pad(r.p90, 6)}${pad((r.avgBytes / 1024).toFixed(1), 10)}${pad(size, 10)}`,
   );

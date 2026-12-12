@@ -1,12 +1,8 @@
 import fs from "node:fs";
+import type { Doc } from "../core/doc.ts";
 import path from "node:path";
 
-export interface Doc {
-  url: string;
-  lang: string;
-  title: string;
-  text: string;
-}
+export type { Doc } from "../core/doc.ts";
 
 const ENTITIES: Record<string, string> = {
   amp: "&",
@@ -19,20 +15,20 @@ const ENTITIES: Record<string, string> = {
 
 export function htmlToText(html: string): string {
   return html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
-    .replace(/<footer[\s\S]*?<\/footer>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
-      if (e[0] === "#") {
-        const code =
-          e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-        return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    .replaceAll(/<script[\s\S]*?<\/script>/giu, " ")
+    .replaceAll(/<style[\s\S]*?<\/style>/giu, " ")
+    .replaceAll(/<nav[\s\S]*?<\/nav>/giu, " ")
+    .replaceAll(/<footer[\s\S]*?<\/footer>/giu, " ")
+    .replaceAll(/<[^>]+>/gu, " ")
+    .replaceAll(/&(#x?[0-9a-f]+|[a-z]+);/giu, (match, entity: string) => {
+      if (entity.startsWith("#")) {
+        const hex = entity[1] === "x" || entity[1] === "X";
+        const code = hex ? Number(`0x${entity.slice(2)}`) : Number(entity.slice(1));
+        return Number.isFinite(code) ? String.fromCodePoint(code) : match;
       }
-      return ENTITIES[e] ?? " ";
+      return ENTITIES[entity] ?? " ";
     })
-    .replace(/[\s\u3000]+/g, " ")
+    .replaceAll(/[\s\u3000]+/gu, " ")
     .trim();
 }
 
@@ -52,15 +48,15 @@ function walk(dir: string, out: string[] = []): string[] {
 /** Extract the searchable text of a built site. `<main>` is preferred over `<body>`. */
 export function loadSite(root: string): Doc[] {
   return walk(root)
-    .sort()
+    .toSorted()
     .map((file) => {
       const html = fs.readFileSync(file, "utf8");
-      const lang = /<html[^>]*lang="([a-z-]+)"/i.exec(html)?.[1] ?? "und";
-      const title = htmlToText(/<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
+      const lang = /<html[^>]*lang="([a-z-]+)"/iu.exec(html)?.[1] ?? "und";
+      const title = htmlToText(/<title>([\s\S]*?)<\/title>/iu.exec(html)?.[1] ?? "");
       const scope =
-        /<main[\s\S]*?<\/main>/i.exec(html)?.[0] ??
-        /<article[\s\S]*?<\/article>/i.exec(html)?.[0] ??
-        /<body[\s\S]*<\/body>/i.exec(html)?.[0] ??
+        /<main[\s\S]*?<\/main>/iu.exec(html)?.[0] ??
+        /<article[\s\S]*?<\/article>/iu.exec(html)?.[0] ??
+        /<body[\s\S]*<\/body>/iu.exec(html)?.[0] ??
         html;
       const url =
         "/" +
@@ -68,7 +64,7 @@ export function loadSite(root: string): Doc[] {
           .relative(root, file)
           .split(path.sep)
           .join("/")
-          .replace(/index\.html$/, "");
+          .replace(/index\.html$/u, "");
       return { url, lang, title, text: htmlToText(scope) };
     })
     .filter((d) => d.text.length > 0);
