@@ -1,0 +1,13 @@
+{
+  "name": "tinypagefind",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Static full-text search with a build-time synthesized index",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "bench:enc": "node bench/synthesis.ts",
+    "bench:expand": "node bench/expand.ts",
+    "test": "node --test bench/*.test.ts"
+  }
+}
