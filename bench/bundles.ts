@@ -14,7 +14,7 @@ import { loadSite } from '../src/corpus.ts';
 import { buildPostings, icuTokenizer } from '../src/postings.ts';
 import { varint } from '../src/encodings.ts';
 import { writeVarint } from '../src/bitio.ts';
-import { encodePositions } from '../src/positions.ts';
+import { encodePositionsEnum } from '../src/positions.ts';
 
 const SITE = process.argv[2] ?? process.env.SITE ?? path.join(os.homedir(), 'git/copainter/docs-site/dist');
 const br = (b: Uint8Array | Buffer) =>
@@ -52,7 +52,7 @@ for (const t of P.terms) for (const p of t.postings) writeVarint(tfs, p.position
 
 // exact positions: Rice-coded gaps, counts in their own stream
 const posGroups = P.terms.flatMap((t) => t.postings.map((p) => ({ positions: p.positions, length: P.docLengths[p.doc] })));
-const { counts: posCounts, bits: posBits } = encodePositions(posGroups);
+const { counts: posCounts, bits: posBits } = encodePositionsEnum(posGroups);
 
 // columnar metadata: lengths + bytes, language as an index
 const langs = [...new Set(docs.map((d) => d.lang))];

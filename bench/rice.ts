@@ -120,15 +120,13 @@ const variants = {
   },
 };
 
-const lgamma = (n: number) => {
-  if (n < 10) {
-    let s = 0;
-    for (let i = 2; i <= n; i++) s += Math.log(i);
-    return s;
-  }
-  return (n - 0.5) * Math.log(n) - n + 0.5 * Math.log(2 * Math.PI) + 1 / (12 * n);
+const log2C = (n: number, k: number) => {
+  if (k < 0 || k > n) return 0;
+  const kk = Math.min(k, n - k);
+  let s = 0;
+  for (let i = 1; i <= kk; i++) s += Math.log2((n - kk + i) / i);
+  return s;
 };
-const log2C = (n: number, k: number) => (lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1)) / Math.LN2;
 
 let floorBits = 0;
 let occ = 0;

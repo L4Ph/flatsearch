@@ -1,4 +1,5 @@
 import { BitReader, BitWriter, writeVarint, VarintReader } from './bitio.ts';
+import { RangeEncoder, RangeDecoder } from './rangecoder.ts';
 
 /**
  * Position lists, one group per (term, document).
@@ -58,12 +59,13 @@ export function decodePositions(
   counts: Uint8Array,
   bits: Uint8Array,
   lengths: number[],
-  groupOrder: number[],
+  /** Document id of each group, in the order they were encoded. */
+  groupDocs: number[],
 ): number[][] {
   const cr = new VarintReader(counts);
   const br = new BitReader(bits);
   const out: number[][] = [];
-  for (const doc of groupOrder) {
+  for (const doc of groupDocs) {
     const k = cr.read();
     const length = lengths[doc];
     if (k === 0) {
@@ -77,6 +79,75 @@ export function decodePositions(
     for (let i = 1; i < k; i++) {
       prev = prev + readRice(br, b) + 1;
       positions.push(prev);
+    }
+    out.push(positions);
+  }
+  return out;
+}
+
+/**
+ * Enumerative variant: walk the document's slots and arithmetic-code the
+ * binary decision "does this slot hold the next occurrence?" with
+ * P = remaining points / remaining slots. The total cost telescopes to
+ * log2 C(L, k), which is the information-theoretic minimum for a k-subset,
+ * with no per-element rounding.
+ */
+export function encodePositionsEnum(groups: PositionGroups[]): { counts: Uint8Array; bits: Uint8Array } {
+  const counts: number[] = [];
+  const enc = new RangeEncoder();
+  for (const g of groups) {
+    const k = g.positions.length;
+    writeVarint(counts, k);
+    if (k === 0) continue;
+    const L = g.length;
+    let placed = 0;
+    for (let i = 0; i < L && placed < k; i++) {
+      const remainingSlots = L - i;
+      const remainingPoints = k - placed;
+      const noCount = remainingSlots - remainingPoints;
+      if (noCount === 0) break; // every remaining slot holds a point
+      if (g.positions[placed] === i + 1) {
+        enc.encode(noCount, remainingPoints, remainingSlots);
+        placed++;
+      } else {
+        enc.encode(0, noCount, remainingSlots);
+      }
+    }
+  }
+  return { counts: Uint8Array.from(counts), bits: enc.finish() };
+}
+
+export function decodePositionsEnum(
+  counts: Uint8Array,
+  bits: Uint8Array,
+  lengths: number[],
+  /** Document id of each group, in the order they were encoded. */
+  groupDocs: number[],
+): number[][] {
+  const cr = new VarintReader(counts);
+  const dec = new RangeDecoder(bits);
+  const out: number[][] = [];
+  for (const doc of groupDocs) {
+    const k = cr.read();
+    const L = lengths[doc];
+    const positions: number[] = [];
+    let placed = 0;
+    for (let i = 0; i < L && placed < k; i++) {
+      const remainingSlots = L - i;
+      const remainingPoints = k - placed;
+      const noCount = remainingSlots - remainingPoints;
+      if (noCount === 0) {
+        for (let j = i; j < L; j++) positions.push(j + 1);
+        break;
+      }
+      const sym = dec.peek(remainingSlots);
+      if (sym < noCount) {
+        dec.update(0, noCount);
+      } else {
+        dec.update(noCount, remainingPoints);
+        positions.push(i + 1);
+        placed++;
+      }
     }
     out.push(positions);
   }
