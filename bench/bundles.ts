@@ -14,6 +14,7 @@ import { loadSite } from '../src/corpus.ts';
 import { buildPostings, icuTokenizer } from '../src/postings.ts';
 import { varint } from '../src/encodings.ts';
 import { writeVarint } from '../src/bitio.ts';
+import { encodePositions } from '../src/positions.ts';
 
 const SITE = process.argv[2] ?? process.env.SITE ?? path.join(os.homedir(), 'git/copainter/docs-site/dist');
 const br = (b: Uint8Array | Buffer) =>
@@ -49,19 +50,20 @@ for (const t of P.terms) {
 const tfs: number[] = [];
 for (const t of P.terms) for (const p of t.postings) writeVarint(tfs, p.positions.length);
 
-// exact positions, columnar: counts then gaps
-const counts: number[] = [];
-const gaps: number[] = [];
-for (const t of P.terms) {
-  for (const p of t.postings) {
-    writeVarint(counts, p.positions.length);
-    let prev = 0;
-    for (const x of p.positions) {
-      writeVarint(gaps, x - prev);
-      prev = x;
-    }
-  }
-}
+// exact positions: Rice-coded gaps, counts in their own stream
+const posGroups = P.terms.flatMap((t) => t.postings.map((p) => ({ positions: p.positions, length: P.docLengths[p.doc] })));
+const { counts: posCounts, bits: posBits } = encodePositions(posGroups);
+
+// columnar metadata: lengths + bytes, language as an index
+const langs = [...new Set(docs.map((d) => d.lang))];
+const metaCol: number[] = [];
+const urls = docs.map((d) => Buffer.from(d.url));
+const titles = docs.map((d) => Buffer.from(d.title));
+for (const u of urls) writeVarint(metaCol, u.length);
+for (const u of urls) for (const b of u) metaCol.push(b);
+for (const t of titles) writeVarint(metaCol, t.length);
+for (const t of titles) for (const b of t) metaCol.push(b);
+for (const d of docs) writeVarint(metaCol, langs.indexOf(d.lang));
 
 // body text, one stream
 const text: number[] = [];
@@ -77,10 +79,11 @@ const S = {
   dict: Buffer.from(dict),
   docIds: Buffer.from(docIds),
   tfs: Buffer.from(tfs),
-  counts: Buffer.from(counts),
-  gaps: Buffer.from(gaps),
+  posCounts,
+  posBits,
   text: Buffer.from(text),
   meta,
+  metaCol: Buffer.from(metaCol),
 };
 type Key = keyof typeof S;
 
@@ -99,9 +102,10 @@ const variants: Array<{ name: string; keys: Key[]; note: string }> = [
   { name: 'doc-level only', keys: ['dict', 'docIds', 'meta'], note: 'presence ranking' },
   { name: 'doc-level + tf', keys: ['dict', 'docIds', 'tfs', 'meta'], note: 'BM25' },
   // tf is exactly positions.length, so it must never be stored alongside counts.
-  { name: 'positions (no text)', keys: ['dict', 'docIds', 'counts', 'gaps', 'meta'], note: 'phrase without text' },
-  { name: 'everything', keys: ['dict', 'docIds', 'counts', 'gaps', 'text', 'meta'], note: 'single blob, tf folded into counts' },
-  { name: 'everything + dup tf', keys: ['dict', 'docIds', 'tfs', 'counts', 'gaps', 'text', 'meta'], note: 'the redundant version' },
+  { name: 'positions (no text)', keys: ['dict', 'docIds', 'posCounts', 'posBits', 'meta'], note: 'rice positions' },
+  { name: 'everything', keys: ['dict', 'docIds', 'posCounts', 'posBits', 'text', 'meta'], note: 'rice positions, tf folded' },
+  { name: 'everything, col meta', keys: ['dict', 'docIds', 'posCounts', 'posBits', 'text', 'metaCol'], note: 'columnar metadata' },
+  { name: 'everything + dup tf', keys: ['dict', 'docIds', 'tfs', 'posCounts', 'posBits', 'text', 'meta'], note: 'redundant tf' },
 ];
 
 console.log(`\n${'first load'.padEnd(22)}${pad('combined', 10)}${pad('separate', 10)}  note`);
