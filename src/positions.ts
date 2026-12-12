@@ -1,4 +1,4 @@
-import { BitReader, BitWriter, writeVarint, VarintReader, bitsNeeded } from './bitio.ts';
+import { BitReader, BitWriter, writeVarint, VarintReader } from './bitio.ts';
 
 /**
  * Position lists, one group per (term, document).
@@ -44,9 +44,11 @@ export function encodePositions(groups: PositionGroups[]): { counts: Uint8Array;
     const k = g.positions.length;
     writeVarint(counts, k);
     if (k === 0) continue;
-    const width = bitsNeeded(Math.max(0, g.length - 1));
-    w.writeBits(g.positions[0] - 1, width);
+    // The first occurrence is the minimum of k uniform points, so it is skewed
+    // toward 0 with mean L/(k+1) — the same shape (and parameter) as a gap.
+    // Fixed width would waste log2(k+1) bits per group.
     const b = riceParam(g.length, k);
+    writeRice(w, g.positions[0] - 1, b);
     for (let i = 1; i < k; i++) writeRice(w, g.positions[i] - g.positions[i - 1] - 1, b);
   }
   return { counts: Uint8Array.from(counts), bits: w.finish() };
@@ -68,9 +70,8 @@ export function decodePositions(
       out.push([]);
       continue;
     }
-    const width = bitsNeeded(Math.max(0, length - 1));
-    const first = br.readBits(width) + 1;
     const b = riceParam(length, k);
+    const first = readRice(br, b) + 1;
     const positions = [first];
     let prev = first;
     for (let i = 1; i < k; i++) {
