@@ -17,7 +17,7 @@ export default defineConfig({
       astro: "src/host/astro.ts",
       rsbuild: "src/host/rsbuild.ts",
       ui: "src/ui/index.ts",
-      react: "src/react/index.ts",
+      react: "src/react/index.tsx",
     },
     dts: true,
     format: ["esm"],
@@ -54,6 +54,12 @@ export default defineConfig({
     },
     options: { typeAware: true, typeCheck: true },
     overrides: [
+      {
+        // React props are plain callbacks, not methods with a receiver, so
+        // destructuring one is not the unbound-method bug the rule targets.
+        files: ["src/react/**/*.tsx"],
+        rules: { "typescript/unbound-method": "off" },
+      },
       {
         // Measurement scripts. They traffic in typed-array views and ad-hoc
         // tuples, so the strict type-safety rules fire on casts that are

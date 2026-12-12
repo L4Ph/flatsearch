@@ -67,12 +67,22 @@ const hits = search.search("チケット 消費", { limit: 10 });
 // [{ url, title, lang, score, excerpt: "…<mark>チケット</mark>…" }]
 ```
 
-### 2. React（+0.5 kB）
+### 2. React（+2.6 kB）
+
+コンポーネントが1行:
+
+```tsx
+import { SearchBox } from "flatsearch/react";
+
+<SearchBox index="/flatsearch.index" placeholder="検索" />;
+```
+
+マークアップを自分で書きたいときはフック:
 
 ```tsx
 import { useSearch } from "flatsearch/react";
 
-function Search({ query }: { query: string }) {
+function Results({ query }: { query: string }) {
   const { results, loading, error } = useSearch(query, { index: "/flatsearch.index" });
   if (loading) return <p>読み込み中…</p>;
   if (error) return <p>検索できません</p>;
@@ -90,7 +100,8 @@ function Search({ query }: { query: string }) {
 ```
 
 `react` は **optional な peer dependency**。`flatsearch/react` を import した人だけが
-React を要求され、コアには一切依存が入らない。
+React を要求され、コアには一切依存が入らない。`SearchBox` と `/ui` は同じ CSS クラスと
+スタイルシートを共有するので、同じサイトで混ぜても崩れない。
 
 ### 3. DOM widget（+2.2 kB）
 
@@ -177,8 +188,8 @@ src/
     postings.ts     トークナイザと転置索引
     build.ts        索引ビルダー
     search.ts       BM25・フレーズ・近接・抜粋
-  ui/               参照 DOM ウィジェット（+2.2 kB）
-  react/            useSearch フック（react は optional peer、+0.5 kB）
+  ui/               参照 DOM ウィジェット（+2.6 kB）
+  react/            SearchBox と useSearch（react は optional peer、+2.6 kB）
   host/             ビルドマシンでのみ動く
     corpus.ts       HTML 抽出
     emit.ts         索引の書き出し

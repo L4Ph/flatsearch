@@ -1,26 +1,7 @@
 import { n as loadIndex, r as createSearch } from "./runtime-a6656a7f.mjs";
+import { n as step, t as ensureStyle } from "./shared-f092f5e2.mjs";
 // src/ui/index.ts
-const STYLE = `
-.tpf{position:relative}
-.tpf-input{box-sizing:border-box;width:100%;padding:.5rem .7rem;font:inherit;color:inherit;background:var(--tpf-input-bg,#fff);border:1px solid var(--tpf-border,#c9ced6);border-radius:6px}
-.tpf-list{position:absolute;z-index:10;left:0;right:0;margin:.25rem 0 0;padding:.25rem;list-style:none;background:var(--tpf-bg,#fff);border:1px solid var(--tpf-border,#c9ced6);border-radius:6px;box-shadow:0 6px 20px rgb(0 0 0/.12);max-height:60vh;overflow:auto}
-.tpf-list:empty{display:none}
-.tpf-option a{display:block;padding:.45rem .55rem;border-radius:4px;color:inherit;text-decoration:none}
-.tpf-option[aria-selected=true] a{background:var(--tpf-highlight,#e8eefc)}
-.tpf-title{display:block;font-weight:600}
-.tpf-excerpt{display:block;font-size:.9em;opacity:.75}
-.tpf-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.tpf mark{background:var(--tpf-mark,#ffe27a);color:inherit}
-`;
-let styleInjected = false;
 let widgetId = 0;
-function ensureStyle(doc) {
-	if (styleInjected) return;
-	styleInjected = true;
-	const style = doc.createElement("style");
-	style.textContent = STYLE;
-	doc.head.append(style);
-}
 /**
 * A deliberately small reference UI. It exists to show the accessible
 * wiring — combobox semantics, aria-activedescendant, live result counts —
@@ -140,10 +121,10 @@ function mountSearch(container, opts = {}) {
 	const onKeyDown = (event) => {
 		if (event.key === "ArrowDown") {
 			event.preventDefault();
-			if (results.length > 0) select((active + 1) % results.length);
+			select(step(active, results.length, 1));
 		} else if (event.key === "ArrowUp") {
 			event.preventDefault();
-			if (results.length > 0) select((active - 1 + results.length) % results.length);
+			select(step(active, results.length, -1));
 		} else if (event.key === "Enter") {
 			const hit = results[active];
 			if (hit === void 0) return;

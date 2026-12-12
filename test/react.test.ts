@@ -2,7 +2,7 @@
 import { test, expect } from "vite-plus/test";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { useSearch } from "../src/react/index.ts";
+import { SearchBox, useSearch } from "../src/react/index.tsx";
 import { buildAndOpen } from "../src/core/build.ts";
 import type { Doc } from "../src/core/doc.ts";
 import type { Reader } from "../src/core/format.ts";
@@ -55,6 +55,42 @@ test("react: useSearch reruns when the query changes", () => {
 
   render("解約");
   expect(host.textContent).toContain("解約の手順");
+
+  act(() => {
+    root.unmount();
+  });
+});
+
+test("react: SearchBox renders results and handles keyboard", () => {
+  const { reader } = buildAndOpen(DOCS);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+
+  act(() => {
+    root.render(createElement(SearchBox, { reader, placeholder: "検索" }));
+  });
+
+  const input = host.querySelector("input");
+  if (!(input instanceof HTMLInputElement)) throw new TypeError("no input");
+  act(() => {
+    // React's value tracker ignores a plain property write; go through the
+    // native setter so the change is seen.
+    // oxlint-disable-next-line typescript/unbound-method -- the native setter is the point
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(input, "チケット");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  const list = host.querySelector("ul");
+  if (!(list instanceof HTMLUListElement)) throw new TypeError("no list");
+  expect(list.innerHTML).toContain("チケットと料金");
+  expect(host.querySelector("[role=status]")?.textContent).toContain("件");
+
+  act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  expect(input.getAttribute("aria-activedescendant")).toBeTruthy();
 
   act(() => {
     root.unmount();
