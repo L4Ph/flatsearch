@@ -9,30 +9,30 @@ site.index  311.8 KB raw -> 80.4 KB on the wire (HTTP Content-Encoding: br)
 
 Pagefind との比較（同じサイト・同じ `<main>` 抽出）:
 
-| | Pagefind 1.6.0 | これ |
-|---|---:|---:|
-| 転送量 | 474 KB | **80.4 KB** |
-| 初回ロード | 4段（entry → wasm → chunk → fragment） | **1段** |
-| 実行時 | wasm 55 KB + js 12 KB | 数 KB（wasm なし） |
-| ビルド | 13.5 MB のネイティブバイナリ | Node のみ |
+|            |                         Pagefind 1.6.0 |               これ |
+| ---------- | -------------------------------------: | -----------------: |
+| 転送量     |                                 474 KB |        **80.4 KB** |
+| 初回ロード | 4段（entry → wasm → chunk → fragment） |            **1段** |
+| 実行時     |                  wasm 55 KB + js 12 KB | 数 KB（wasm なし） |
+| ビルド     |           13.5 MB のネイティブバイナリ |          Node のみ |
 
 ## インストールと設定
 
 ```ts
 // vite.config.ts
-import { tinypagefind } from 'tinypagefind/vite';
+import { tinypagefind } from "tinypagefind/vite";
 export default { plugins: [tinypagefind()] };
 ```
 
 ```js
 // astro.config.mjs
-import { tinypagefind } from 'tinypagefind/astro';
+import { tinypagefind } from "tinypagefind/astro";
 export default { integrations: [tinypagefind()] };
 ```
 
 ```ts
 // rsbuild.config.ts
-import { pluginTinypagefind } from 'tinypagefind/rsbuild';
+import { pluginTinypagefind } from "tinypagefind/rsbuild";
 export default { plugins: [pluginTinypagefind()] };
 ```
 
@@ -43,14 +43,14 @@ export default { plugins: [pluginTinypagefind()] };
 ## クライアント
 
 ```ts
-import { loadIndex, createSearch } from 'tinypagefind';
+import { loadIndex, createSearch } from "tinypagefind";
 
-const reader = await loadIndex('/tinypagefind.index');
+const reader = await loadIndex("/tinypagefind.index");
 const search = createSearch(reader);
 
-search.search('チケット 消費', { limit: 10 });
-search.search('"ログイン 画面"');           // フレーズ
-search.search('解約', { proximity: true }); // 近接ブースト
+search.search("チケット 消費", { limit: 10 });
+search.search('"ログイン 画面"'); // フレーズ
+search.search("解約", { proximity: true }); // 近接ブースト
 ```
 
 ## 設計
@@ -75,24 +75,42 @@ search.search('解約', { proximity: true }); // 近接ブースト
 header: magic "TPF1" | version | flags | docCount | termCount | section table (8 slots)
 ```
 
-| section | 中身 |
-|---|---|
-| dict | path-decomposed trie |
-| postings | doc-id の varint 差分 |
+| section    | 中身                                   |
+| ---------- | -------------------------------------- |
+| dict       | path-decomposed trie                   |
+| postings   | doc-id の varint 差分                  |
 | postingLen | 語ごとの長さ（前方和でオフセット解決） |
-| meta | URL・タイトル・言語・文書長（列指向） |
-| text | 文書長 + UTF-8 |
+| meta       | URL・タイトル・言語・文書長（列指向）  |
+| text       | 文書長 + UTF-8                         |
 
-## 計測
+## 構成
 
 ```
-node bench/e2e.ts         # ビルド→検索の通し
-node bench/synthesis.ts   # 符号化合成（負け）
-node bench/rice.ts        # 位置符号化
-node bench/granularity.ts # 位置の粒度と精度
-node bench/proximity.ts   # 近接ランキング
-node bench/latency.ts     # レイテンシ
-node --test bench/*.test.ts
+src/
+  runtime.ts        ブラウザのエントリ（node ビルトインなし）
+  core/             共通コア
+    format.ts       バイナリ形式（読み書き）
+    pdt.ts          path-decomposed trie
+    bitio.ts        varint とビット入出力
+    postings.ts     トークナイザと転置索引
+    build.ts        索引ビルダー
+    search.ts       BM25・フレーズ・近接・抜粋
+  node/             ビルド時のみ
+    corpus.ts       HTML 抽出
+    emit.ts         索引の書き出し
+  adapters/         vite / astro / rsbuild
+research/          計測スクリプトと、測って採用しなかった実装
+test/              vitest
 ```
 
-結果と判断の記録は [RESULTS.md](./RESULTS.md)。
+`research/` には、DAWG、位置の各種符号化、LLM 辞書拡張など、**測って負けた実装**が残してある。
+なぜ負けたかは [RESULTS.md](./RESULTS.md) に書いてある。
+
+## 開発
+
+```
+vp install
+vp check          # format + lint + typecheck
+vp test
+vp run bench      # ビルド→検索の通し計測
+```

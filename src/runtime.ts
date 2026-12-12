@@ -2,11 +2,11 @@
  * Browser entry point. No node built-ins: the artifact is stored uncompressed
  * and the HTTP layer compresses it, so there is no decompressor here.
  */
-export { openIndex, Flag, type Reader } from './format.ts';
-export { createSearch, type Search, type SearchResult, type SearchOptions } from './search.ts';
-export { icuTokenizer, bigramTokenizer, type Tokenizer } from './postings.ts';
+export { openIndex, Flag, type Reader } from "./core/format.ts";
+export { createSearch, type Search, type SearchResult, type SearchOptions } from "./core/search.ts";
+export { icuTokenizer, bigramTokenizer, type Tokenizer } from "./core/postings.ts";
 
-import { openIndex, type Reader } from './format.ts';
+import { openIndex, type Reader } from "./core/format.ts";
 
 const isGzip = (bytes: Uint8Array) => bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 
@@ -17,10 +17,12 @@ const isGzip = (bytes: Uint8Array) => bytes.length > 2 && bytes[0] === 0x1f && b
  */
 export async function decodeArtifact(bytes: Uint8Array): Promise<Uint8Array> {
   if (!isGzip(bytes)) return bytes;
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('tinypagefind: gzip artifact but DecompressionStream is unavailable');
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("tinypagefind: gzip artifact but DecompressionStream is unavailable");
   }
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const stream = new Blob([bytes.slice().buffer])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 

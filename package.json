@@ -2,20 +2,25 @@
   "name": "tinypagefind",
   "version": "0.0.1",
   "private": true,
-  "type": "module",
   "description": "Static full-text search with a build-time synthesized index",
-  "engines": {
-    "node": ">=22.18"
-  },
-  "scripts": {
-    "bench:e2e": "node bench/e2e.ts",
-    "test": "node --test bench/*.test.ts"
-  },
+  "type": "module",
   "exports": {
     ".": "./src/runtime.ts",
-    "./vite": "./src/vite.ts",
-    "./astro": "./src/astro.ts",
-    "./rsbuild": "./src/rsbuild.ts",
-    "./build": "./src/build.ts"
+    "./vite": "./src/adapters/vite.ts",
+    "./astro": "./src/adapters/astro.ts",
+    "./rsbuild": "./src/adapters/rsbuild.ts",
+    "./build": "./src/core/build.ts"
+  },
+  "scripts": {
+    "bench": "node research/e2e.ts",
+    "check": "vp check",
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }
