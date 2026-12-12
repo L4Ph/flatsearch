@@ -1,5 +1,5 @@
 import { VarintReader } from "./varint.ts";
-import { open as openPDT, type OpenedPDT } from "./pdt.ts";
+import { open as openPDT, type OpenedPDT } from "./pdt-read.ts";
 
 const decoder = new TextDecoder();
 

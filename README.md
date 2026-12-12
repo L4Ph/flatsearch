@@ -83,6 +83,25 @@ header: magic "TPF1" | version | flags | docCount | termCount | section table (8
 | meta       | URL・タイトル・言語・文書長（列指向）  |
 | text       | 文書長 + UTF-8                         |
 
+## パッケージサイズ
+
+```
+dist/index.mjs + dist/postings-*.mjs
+  23.4 kB raw / 8.3 kB gzip / 7.3 kB brotli
+```
+
+|                                        |                                        サイズ |
+| -------------------------------------- | --------------------------------------------: |
+| ブラウザ用ランタイム（全体）           |                               **8.3 kB gzip** |
+| ビルド用アダプタ（vite/astro/rsbuild） |                                       +2.4 kB |
+| npm tarball                            | 37.7 kB（unpacked 121 kB、大半は source map） |
+| **実行時の依存パッケージ**             |                                         **0** |
+| ビルド環境の node_modules              |  170 MB（vite-plus とそのネイティブバイナリ） |
+
+`core/pdt.ts` を **読み込み側（pdt-read.ts）と書き込み側（pdt-write.ts）に分割**している。
+共有チャンクにビルダーが混ざると、ブラウザが使わない `pack`/`serialize` まで
+ダウンロードすることになる（分割前は 25.5 kB、分割後 23.4 kB）。
+
 ## 構成
 
 ```
@@ -91,7 +110,8 @@ src/
   core/             共通コア
     format.ts       バイナリ形式（読み書き）
     write.ts        索引の書き出し
-    pdt.ts          path-decomposed trie
+    pdt-read.ts     path-decomposed trie（読み込み）
+    pdt-write.ts    path-decomposed trie（構築）
     bits.ts         ビット入出力
     varint.ts       LEB128 とビット幅
     postings.ts     トークナイザと転置索引

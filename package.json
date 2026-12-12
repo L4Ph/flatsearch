@@ -3,13 +3,33 @@
   "version": "0.0.1",
   "private": true,
   "description": "Static full-text search with a build-time synthesized index",
+  "files": [
+    "dist"
+  ],
   "type": "module",
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
-    ".": "./src/runtime.ts",
-    "./vite": "./src/host/vite.ts",
-    "./astro": "./src/host/astro.ts",
-    "./rsbuild": "./src/host/rsbuild.ts",
-    "./build": "./src/core/build.ts"
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.mts",
+      "import": "./dist/vite.mjs"
+    },
+    "./astro": {
+      "types": "./dist/astro.d.mts",
+      "import": "./dist/astro.mjs"
+    },
+    "./rsbuild": {
+      "types": "./dist/rsbuild.d.mts",
+      "import": "./dist/rsbuild.mjs"
+    },
+    "./build": {
+      "types": "./dist/build.d.mts",
+      "import": "./dist/build.mjs"
+    }
   },
   "scripts": {
     "bench": "node research/e2e.ts",

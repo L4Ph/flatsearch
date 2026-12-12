@@ -1,5 +1,5 @@
 import { writeVarint } from "./varint.ts";
-import { buildTrie, pack, serialize } from "./pdt.ts";
+import { buildTrie, pack, serialize } from "./pdt-write.ts";
 import { buildPostings, icuTokenizer, type Tokenizer } from "./postings.ts";
 import { Flag, openIndex, type Reader } from "./format.ts";
 import { writeIndex } from "./write.ts";

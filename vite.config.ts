@@ -9,8 +9,21 @@ import { defineConfig } from "vite-plus";
  * structures they apply to.
  */
 export default defineConfig({
-  fmt: {},
+  pack: {
+    entry: {
+      index: "src/runtime.ts",
+      build: "src/core/build.ts",
+      vite: "src/host/vite.ts",
+      astro: "src/host/astro.ts",
+      rsbuild: "src/host/rsbuild.ts",
+    },
+    dts: true,
+    format: ["esm"],
+    sourcemap: true,
+  },
+  fmt: { ignorePatterns: ["dist/**"] },
   lint: {
+    ignorePatterns: ["dist/**"],
     categories: {
       correctness: "error",
       suspicious: "error",

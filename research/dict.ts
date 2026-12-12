@@ -8,7 +8,8 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { loadSite } from "../src/host/corpus.ts";
 import { buildPostings, icuTokenizer } from "../src/core/postings.ts";
-import { buildTrie, pack, serialize, open } from "../src/core/pdt.ts";
+import { buildTrie, pack, serialize } from "../src/core/pdt-write.ts";
+import { open } from "../src/core/pdt-read.ts";
 import { writeVarint } from "../src/core/varint.ts";
 
 const SITE =

@@ -1,6 +1,7 @@
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
-import { buildTrie, pack, serialize, open } from "../src/core/pdt.ts";
+import { buildTrie, pack, serialize } from "../src/core/pdt-write.ts";
+import { open } from "../src/core/pdt-read.ts";
 
 const TERMS = [
   "あ",
