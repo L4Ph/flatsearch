@@ -32,3 +32,19 @@ export function step(current: number, length: number, delta: number): number {
   if (length === 0) return -1;
   return (current + delta + length) % length;
 }
+
+export interface WidgetMessages {
+  placeholder: string;
+  loading: string;
+  noResults: string;
+  error: string;
+  count(n: number): string;
+}
+
+export const DEFAULT_MESSAGES: WidgetMessages = {
+  placeholder: "Search",
+  loading: "Loading",
+  noResults: "No results",
+  error: "Search unavailable",
+  count: (n) => `${n} result${n === 1 ? "" : "s"}`,
+};

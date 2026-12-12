@@ -1,5 +1,5 @@
 import { createSearch, loadIndex, type Reader, type SearchResult } from "../runtime.ts";
-import { ensureStyle, step } from "./shared.ts";
+import { DEFAULT_MESSAGES, ensureStyle, step, type WidgetMessages } from "./shared.ts";
 
 export interface MountOptions {
   /** Artifact URL. Ignored when `reader` is given. */
@@ -13,6 +13,8 @@ export interface MountOptions {
   debounceMs?: number;
   /** Called when a result is chosen instead of navigating. */
   onSelect?(result: SearchResult): void;
+  /** Override the built-in English strings. */
+  messages?: Partial<WidgetMessages>;
 }
 
 export interface SearchWidget {
@@ -39,7 +41,8 @@ export function mountSearch(container: Element, opts: MountOptions = {}): Search
   const input = doc.createElement("input");
   input.className = "tpf-input";
   input.type = "search";
-  input.placeholder = opts.placeholder ?? "検索";
+  const messages = { ...DEFAULT_MESSAGES, ...opts.messages };
+  input.placeholder = opts.placeholder ?? messages.placeholder;
   input.autocomplete = "off";
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-expanded", "false");
@@ -99,7 +102,7 @@ export function mountSearch(container: Element, opts: MountOptions = {}): Search
     active = -1;
     list.replaceChildren();
     if (hits.length === 0) {
-      status.textContent = query.trim() === "" ? "" : "該当なし";
+      status.textContent = query.trim() === "" ? "" : messages.noResults;
       close();
       return;
     }
@@ -125,7 +128,7 @@ export function mountSearch(container: Element, opts: MountOptions = {}): Search
     }
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
-    status.textContent = `${hits.length} 件`;
+    status.textContent = messages.count(hits.length);
   };
 
   const run = async (query: string) => {
@@ -141,7 +144,7 @@ export function mountSearch(container: Element, opts: MountOptions = {}): Search
       if (reader === null) return;
       render(query, createSearch(reader).search(query, { limit }));
     } catch {
-      if (mine === generation) status.textContent = "検索を読み込めませんでした";
+      if (mine === generation) status.textContent = messages.error;
     }
   };
 

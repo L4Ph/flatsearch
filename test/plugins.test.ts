@@ -6,7 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { flatsearch as vite } from "../src/host/vite.ts";
 import { flatsearch as astro } from "../src/host/astro.ts";
-import { pluginTinypagefind as rsbuild } from "../src/host/rsbuild.ts";
+import { pluginFlatsearch as rsbuild } from "../src/host/rsbuild.ts";
 
 const PAGE = `<!doctype html><html lang="ja"><head><title>検索の設計</title></head>
 <body><main>転置インデックスと圧縮の話。検索エンジンの設計について説明します。</main></body></html>`;

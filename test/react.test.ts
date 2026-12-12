@@ -85,7 +85,7 @@ test("react: SearchBox renders results and handles keyboard", () => {
   const list = host.querySelector("ul");
   if (!(list instanceof HTMLUListElement)) throw new TypeError("no list");
   expect(list.innerHTML).toContain("チケットと料金");
-  expect(host.querySelector("[role=status]")?.textContent).toContain("件");
+  expect(host.querySelector("[role=status]")?.textContent).toContain("result");
 
   act(() => {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));

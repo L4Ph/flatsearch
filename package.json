@@ -46,7 +46,8 @@
   "scripts": {
     "bench": "node research/e2e.ts",
     "check": "vp check",
-    "test": "vp test"
+    "test": "vp test",
+    "prepare": "vp pack"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

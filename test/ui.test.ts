@@ -56,7 +56,7 @@ test("ui: renders results with marks and announces the count", async () => {
   expect(list.children.length).toBeGreaterThan(0);
   expect(list.innerHTML).toContain("<mark>");
   const status = find(host, "[role=status]", HTMLElement);
-  expect(status.textContent).toContain("件");
+  expect(status.textContent).toContain("result");
   w.destroy();
 });
 

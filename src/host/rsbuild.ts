@@ -9,10 +9,10 @@ interface RsbuildApi {
  * Rsbuild plugin.
  *
  *   // rsbuild.config.ts
- *   import { pluginTinypagefind } from 'flatsearch/rsbuild';
- *   export default { plugins: [pluginTinypagefind()] };
+ *   import { pluginFlatsearch } from 'flatsearch/rsbuild';
+ *   export default { plugins: [pluginFlatsearch()] };
  */
-export function pluginTinypagefind(opts: PluginOptions = {}) {
+export function pluginFlatsearch(opts: PluginOptions = {}) {
   return {
     name: "flatsearch",
     setup(api: RsbuildApi) {
@@ -23,4 +23,4 @@ export function pluginTinypagefind(opts: PluginOptions = {}) {
   };
 }
 
-export default pluginTinypagefind;
+export default pluginFlatsearch;

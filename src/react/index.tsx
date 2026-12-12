@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { SearchResult } from "../runtime.ts";
-import { ensureStyle, step } from "../ui/shared.ts";
+import { DEFAULT_MESSAGES, ensureStyle, step, type WidgetMessages } from "../ui/shared.ts";
 import { useSearch, type UseSearchOptions } from "./use-search.ts";
 
 export { useSearch, type UseSearchOptions, type UseSearchState } from "./use-search.ts";
@@ -10,6 +10,8 @@ export interface SearchBoxProps extends UseSearchOptions {
   className?: string;
   /** Called instead of navigating when a result is chosen. */
   onSelect?(result: SearchResult): void;
+  /** Override the built-in English strings. */
+  messages?: Partial<WidgetMessages>;
 }
 
 /**
@@ -20,10 +22,12 @@ export function SearchBox({
   index,
   reader,
   limit,
-  placeholder = "検索",
+  placeholder,
   className,
   onSelect,
+  messages: overrides,
 }: SearchBoxProps) {
+  const messages = { ...DEFAULT_MESSAGES, ...overrides };
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
@@ -40,14 +44,14 @@ export function SearchBox({
   const statusId = `${id}-status`;
   const shown = open && results.length > 0;
   const status = error
-    ? "検索できませんでした"
+    ? messages.error
     : loading
-      ? "読み込み中"
+      ? messages.loading
       : query.trim() === ""
         ? ""
         : results.length > 0
-          ? `${results.length} 件`
-          : "該当なし";
+          ? messages.count(results.length)
+          : messages.noResults;
 
   const choose = (hit: SearchResult) => {
     setOpen(false);
@@ -78,7 +82,7 @@ export function SearchBox({
         className="tpf-input"
         type="search"
         value={query}
-        placeholder={placeholder}
+        placeholder={placeholder ?? messages.placeholder}
         autoComplete="off"
         role="combobox"
         aria-expanded={shown}
