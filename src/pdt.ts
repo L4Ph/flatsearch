@@ -67,7 +67,7 @@ export function pack(root: TrieNode): PackedPDT {
   const labelLens: number[] = [];
   const terminal = new Uint8Array(Math.ceil(nodes.length / 8));
   for (const [i, n] of nodes.entries()) {
-    const bytes = Buffer.from(n.label);
+    const bytes = new TextEncoder().encode(n.label);
     writeVarint(labelLens, bytes.length);
     for (const b of bytes) labels.push(b);
     if (n.terminal) terminal[i >> 3] |= 1 << (i & 7);
@@ -89,9 +89,12 @@ export function serialize(p: PackedPDT): Uint8Array {
   const head: number[] = [];
   writeVarint(head, p.nodeCount);
   for (const l of p.labelLens) writeVarint(head, l);
-  return new Uint8Array(
-    Buffer.concat([Buffer.from(head), Buffer.from(p.labels), Buffer.from(p.topology), Buffer.from(p.terminal)]),
-  );
+  const out = new Uint8Array(head.length + p.labels.length + p.topology.length + p.terminal.length);
+  out.set(Uint8Array.from(head), 0);
+  out.set(p.labels, head.length);
+  out.set(p.topology, head.length + p.labels.length);
+  out.set(p.terminal, head.length + p.labels.length + p.topology.length);
+  return out;
 }
 
 export interface OpenedPDT {

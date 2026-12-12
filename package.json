@@ -8,12 +8,14 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "node bin/tinypagefind.ts build",
-    "search": "node bin/tinypagefind.ts search",
     "bench:e2e": "node bench/e2e.ts",
     "test": "node --test bench/*.test.ts"
   },
-  "bin": {
-    "tinypagefind": "bin/tinypagefind.ts"
+  "exports": {
+    ".": "./src/runtime.ts",
+    "./vite": "./src/vite.ts",
+    "./astro": "./src/astro.ts",
+    "./rsbuild": "./src/rsbuild.ts",
+    "./build": "./src/build.ts"
   }
 }

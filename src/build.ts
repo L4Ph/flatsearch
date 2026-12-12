@@ -9,7 +9,6 @@ export interface BuildOptions {
   /** Ship exact positions (only useful when text is not shipped). */
   positions?: boolean;
   tokenizer?: Tokenizer;
-  quality?: number;
 }
 
 export interface BuildResult {
@@ -63,7 +62,6 @@ export function buildIndex(docs: SourceDoc[], opts: BuildOptions = {}): BuildRes
     postings: Uint8Array.from(postings),
     postingLen: Uint8Array.from(postingLen),
     flags,
-    quality: opts.quality,
   });
 
   return {

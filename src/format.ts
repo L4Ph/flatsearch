@@ -1,4 +1,3 @@
-import zlib from 'node:zlib';
 import { writeVarint, VarintReader } from './bitio.ts';
 import { open as openPDT, type OpenedPDT } from './pdt.ts';
 
@@ -7,9 +6,11 @@ import { open as openPDT, type OpenedPDT } from './pdt.ts';
  *
  *   [header 120 B][section 0][section 1]...
  *
- * Every section is compressed independently so a reader decompresses only what
- * a query needs. Terms live in a path-decomposed trie, which beat front-coding,
- * a DAWG and every integer codec we measured (see RESULTS.md).
+ * Sections are stored uncompressed: the transport compresses the whole file
+ * (HTTP Content-Encoding: br), which measured *smaller* than per-section
+ * brotli and removes the decompressor from the runtime entirely. Terms live in
+ * a path-decomposed trie, which beat front-coding, a DAWG and every integer
+ * codec we measured (see RESULTS.md).
  */
 export const MAGIC = 'TPF1';
 export const VERSION = 1;
@@ -52,24 +53,23 @@ export interface IndexData {
   postingLen: Uint8Array;
   flags: number;
   positions?: Uint8Array;
-  quality?: number;
 }
 
-const compress = (bytes: Uint8Array, quality: number): Uint8Array =>
-  bytes.length === 0 ? bytes : zlib.brotliCompressSync(bytes, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quality } });
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 function encodeMeta(docs: SourceDoc[], lengths: number[]): Uint8Array {
   const langs = [...new Set(docs.map((d) => d.lang))];
   const out: number[] = [];
   writeVarint(out, langs.length);
   for (const l of langs) {
-    const b = Buffer.from(l);
+    const b = encoder.encode(l);
     writeVarint(out, b.length);
     for (const x of b) out.push(x);
   }
   writeVarint(out, docs.length);
-  const urls = docs.map((d) => Buffer.from(d.url));
-  const titles = docs.map((d) => Buffer.from(d.title));
+  const urls = docs.map((d) => encoder.encode(d.url));
+  const titles = docs.map((d) => encoder.encode(d.title));
   for (const u of urls) writeVarint(out, u.length);
   for (const u of urls) for (const b of u) out.push(b);
   for (const t of titles) writeVarint(out, t.length);
@@ -81,14 +81,13 @@ function encodeMeta(docs: SourceDoc[], lengths: number[]): Uint8Array {
 
 function encodeText(docs: SourceDoc[]): Uint8Array {
   const out: number[] = [];
-  const encoded = docs.map((d) => Buffer.from(d.text));
+  const encoded = docs.map((d) => encoder.encode(d.text));
   for (const b of encoded) writeVarint(out, b.length);
   for (const b of encoded) for (const x of b) out.push(x);
   return Uint8Array.from(out);
 }
 
 export function writeIndex(data: IndexData): { bytes: Uint8Array; stats: Record<string, number> } {
-  const quality = data.quality ?? 11;
   const sections: Array<[number, Uint8Array]> = [
     [Section.dict, data.dict],
     [Section.postings, data.postings],
@@ -98,7 +97,7 @@ export function writeIndex(data: IndexData): { bytes: Uint8Array; stats: Record<
   if (data.flags & Flag.hasText) sections.push([Section.text, encodeText(data.docs)]);
   if (data.positions) sections.push([Section.positions, data.positions]);
 
-  const packed = sections.map(([id, bytes]) => [id, compress(bytes, quality)] as const);
+  const packed = sections;
   const total = HEADER_SIZE + packed.reduce((a, [, b]) => a + b.length, 0);
   const bytes = new Uint8Array(total);
   const view = new DataView(bytes.buffer);
@@ -169,9 +168,8 @@ export function openIndex(bytes: Uint8Array): Reader {
     const slot = slots.get(id);
     if (!slot) return new Uint8Array(0);
     const raw = bytes.subarray(slot.offset, slot.offset + slot.length);
-    const out = slot.length === 0 ? raw : zlib.brotliDecompressSync(raw);
-    cache.set(id, out);
-    return out;
+    cache.set(id, raw);
+    return raw;
   };
 
   let pdtCache: OpenedPDT | null = null;
@@ -207,7 +205,7 @@ export function openIndex(bytes: Uint8Array): Reader {
     for (let i = 0; i < langCount; i++) {
       const len = r.read();
       const start = r.offset;
-      langs.push(Buffer.from(raw.subarray(start, start + len)).toString('utf8'));
+      langs.push(decoder.decode(raw.subarray(start, start + len)));
       r.seek(start + len);
     }
     const n = r.read();
@@ -217,7 +215,7 @@ export function openIndex(bytes: Uint8Array): Reader {
       const out: string[] = [];
       for (let i = 0; i < n; i++) {
         const start = r.offset;
-        out.push(Buffer.from(raw.subarray(start, start + lens[i])).toString('utf8'));
+        out.push(decoder.decode(raw.subarray(start, start + lens[i])));
         r.seek(start + lens[i]);
       }
       return out;
@@ -262,7 +260,7 @@ export function openIndex(bytes: Uint8Array): Reader {
     text(i) {
       if (!(flags & Flag.hasText)) return '';
       const { lens, base, raw } = textData();
-      return Buffer.from(raw.subarray(base + lens[i], base + lens[i + 1])).toString('utf8');
+      return decoder.decode(raw.subarray(base + lens[i], base + lens[i + 1]));
     },
     postings(term) {
       const id = dict().lookup(term);
