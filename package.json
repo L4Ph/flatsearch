@@ -37,6 +37,10 @@
     "./react": {
       "types": "./dist/react.d.mts",
       "import": "./dist/react.mjs"
+    },
+    "./react/headless": {
+      "types": "./dist/react/headless.d.mts",
+      "import": "./dist/react/headless.mjs"
     }
   },
   "scripts": {

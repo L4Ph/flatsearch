@@ -77,10 +77,10 @@ import { SearchBox } from "flatsearch/react";
 <SearchBox index="/flatsearch.index" placeholder="検索" />;
 ```
 
-マークアップを自分で書きたいときはフック:
+マークアップを自分で書きたいときは **headless エントリ**のフック:
 
 ```tsx
-import { useSearch } from "flatsearch/react";
+import { useSearch } from "flatsearch/react/headless";
 
 function Results({ query }: { query: string }) {
   const { results, loading, error } = useSearch(query, { index: "/flatsearch.index" });
@@ -99,9 +99,20 @@ function Results({ query }: { query: string }) {
 }
 ```
 
-`react` は **optional な peer dependency**。`flatsearch/react` を import した人だけが
-React を要求され、コアには一切依存が入らない。`SearchBox` と `/ui` は同じ CSS クラスと
-スタイルシートを共有するので、同じサイトで混ぜても崩れない。
+`react` は **optional な peer dependency**。React を要求されるのは
+`flatsearch/react` か `flatsearch/react/headless` を import した人だけ。
+
+エントリを分けているのは、コンポーネントが `react/jsx-runtime` を引き込むから。
+`SearchBox` を使わない人がフックだけ欲しいときに、JSX ランタイムを巻き添えにしない。
+
+| import                            |                                        増えるサイズ（core 比） |
+| --------------------------------- | -------------------------------------------------------------: |
+| `flatsearch/react/headless`       |                                                    **+0.3 kB** |
+| `flatsearch/react`（`SearchBox`） | +1.5 kB（+ React の JSX ランタイム。React アプリなら既にある） |
+| `flatsearch/ui`（素の DOM）       |                                                        +1.8 kB |
+
+`SearchBox` と `/ui` は同じ CSS クラスとスタイルシートを共有するので、
+同じサイトで混ぜても崩れない。
 
 ### 3. DOM widget（+2.2 kB）
 
@@ -189,7 +200,7 @@ src/
     build.ts        索引ビルダー
     search.ts       BM25・フレーズ・近接・抜粋
   ui/               参照 DOM ウィジェット（+2.6 kB）
-  react/            SearchBox と useSearch（react は optional peer、+2.6 kB）
+  react/            SearchBox と headless な useSearch（react は optional peer）
   host/             ビルドマシンでのみ動く
     corpus.ts       HTML 抽出
     emit.ts         索引の書き出し
