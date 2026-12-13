@@ -35,6 +35,9 @@ interface DevServer {
 }
 interface ServerSetupArgs {
   server: DevServer;
+  logger: {
+    warn: (message: string) => void;
+  };
 }
 /**
  * Astro integration.
@@ -56,7 +59,7 @@ export declare function flatsearch(opts?: PluginOptions): {
   hooks: {
     "astro:config:setup": ({ config }: ConfigSetupArgs) => void;
     "astro:build:done": ({ dir }: BuildDoneArgs) => void;
-    "astro:server:setup": ({ server }: ServerSetupArgs) => void;
+    "astro:server:setup": ({ server, logger }: ServerSetupArgs) => void;
   };
 };
 export { flatsearch as default };

@@ -114,11 +114,12 @@ function flatsearch(opts = {}) {
 				outDir = dir;
 				report(emitIndex(fileURLToPath(dir), opts), opts.silent);
 			},
-			"astro:server:setup": ({ server }) => {
+			"astro:server:setup": ({ server, logger }) => {
 				let cache = null;
 				let pending = null;
 				const baseUrl = () => server.resolvedUrls?.local[0] ?? `http://localhost:${server.config.server.port ?? 4321}/`;
 				const devIndex = opts.devIndex ?? "dist";
+				if (devIndex === "dist" && !fs.existsSync(buildFile())) logger.warn(`flatsearch: no index at ${buildFile()}. Dev search stays empty until you run \`astro build\` once (or set devIndex: "crawl").`);
 				const build = async () => {
 					try {
 						const bytes = await buildDevIndex(baseUrl());

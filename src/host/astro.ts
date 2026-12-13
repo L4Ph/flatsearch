@@ -34,6 +34,7 @@ interface DevServer {
 
 interface ServerSetupArgs {
   server: DevServer;
+  logger: { warn: (message: string) => void };
 }
 
 /**
@@ -70,7 +71,7 @@ export function flatsearch(opts: PluginOptions = {}) {
         outDir = dir;
         report(emitIndex(fileURLToPath(dir), opts), opts.silent);
       },
-      "astro:server:setup": ({ server }: ServerSetupArgs) => {
+      "astro:server:setup": ({ server, logger }: ServerSetupArgs) => {
         let cache: Uint8Array | null = null;
         let pending: Promise<Uint8Array> | null = null;
 
@@ -78,6 +79,11 @@ export function flatsearch(opts: PluginOptions = {}) {
           server.resolvedUrls?.local[0] ?? `http://localhost:${server.config.server.port ?? 4321}/`;
 
         const devIndex = opts.devIndex ?? "dist";
+        if (devIndex === "dist" && !fs.existsSync(buildFile())) {
+          logger.warn(
+            `flatsearch: no index at ${buildFile()}. Dev search stays empty until you run \`astro build\` once (or set devIndex: "crawl").`,
+          );
+        }
         const build = async (): Promise<Uint8Array> => {
           try {
             const bytes = await buildDevIndex(baseUrl());
