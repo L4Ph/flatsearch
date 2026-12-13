@@ -22,6 +22,10 @@ const hits = engine.search("ticket refund");
 - **Morphology without a stemmer.** English plurals and inflections are reached
   by expanding the query over the index's own vocabulary, not by shipping a
   stemmer. Exact forms rank above related ones.
+- **Serve it compressed.** The artifact is binary, so a host that only
+  compresses text types sends 303 KB instead of 81 KB. Present it as
+  `application/json` (Cloudflare and Netlify read `_headers`) or enable
+  compression for `application/octet-stream`.
 - **You decide what is indexed.** `<main>` by default, chrome dropped, and
   `data-flatsearch-ignore` for everything else.
 - **Headless by default.** `search()` returns plain objects. The React
