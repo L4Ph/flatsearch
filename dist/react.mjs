@@ -50,7 +50,9 @@ function SearchBox({ index, reader, limit, lang, placeholder, className, onSelec
 		...DEFAULT_MESSAGES,
 		...overrides
 	};
+	const [draft, setDraft] = useState("");
 	const [query, setQuery] = useState("");
+	const composing = useRef(false);
 	const [active, setActive] = useState(-1);
 	const [open, setOpen] = useState(false);
 	const rootRef = useRef(null);
@@ -74,6 +76,7 @@ function SearchBox({ index, reader, limit, lang, placeholder, className, onSelec
 		onSelect?.(hit);
 	};
 	const onKeyDown = (event) => {
+		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
 		if (event.key === "ArrowDown") {
 			event.preventDefault();
 			setActive(step(active, results.length, 1));
@@ -95,7 +98,7 @@ function SearchBox({ index, reader, limit, lang, placeholder, className, onSelec
 			/* @__PURE__ */ jsx("input", {
 				className: "tpf-input",
 				type: "search",
-				value: query,
+				value: draft,
 				placeholder: placeholder ?? messages.placeholder,
 				autoComplete: "off",
 				role: "combobox",
@@ -105,7 +108,20 @@ function SearchBox({ index, reader, limit, lang, placeholder, className, onSelec
 				"aria-describedby": statusId,
 				"aria-activedescendant": active >= 0 ? `${id}-opt-${active}` : void 0,
 				onChange: (event) => {
-					setQuery(event.target.value);
+					const value = event.target.value;
+					setDraft(value);
+					setOpen(true);
+					setActive(-1);
+					if (!composing.current) setQuery(value);
+				},
+				onCompositionStart: () => {
+					composing.current = true;
+				},
+				onCompositionEnd: (event) => {
+					composing.current = false;
+					const value = event.currentTarget.value;
+					setDraft(value);
+					setQuery(value);
 					setOpen(true);
 					setActive(-1);
 				},

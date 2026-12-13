@@ -29,7 +29,11 @@ export function SearchBox({
   messages: overrides,
 }: SearchBoxProps) {
   const messages = { ...DEFAULT_MESSAGES, ...overrides };
+  // The field shows `draft`; only a committed value reaches the hook, so an
+  // IME composition never searches the kana that is still being converted.
+  const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
+  const composing = useRef(false);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -60,6 +64,9 @@ export function SearchBox({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Safari sends the Enter that commits a conversion with isComposing false.
+    // oxlint-disable-next-line typescript/no-deprecated -- keyCode 229 is the only signal Safari gives
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setActive(step(active, results.length, 1));
@@ -82,7 +89,7 @@ export function SearchBox({
       <input
         className="tpf-input"
         type="search"
-        value={query}
+        value={draft}
         placeholder={placeholder ?? messages.placeholder}
         autoComplete="off"
         role="combobox"
@@ -92,7 +99,20 @@ export function SearchBox({
         aria-describedby={statusId}
         aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
         onChange={(event) => {
-          setQuery(event.target.value);
+          const value = event.target.value;
+          setDraft(value);
+          setOpen(true);
+          setActive(-1);
+          if (!composing.current) setQuery(value);
+        }}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={(event) => {
+          composing.current = false;
+          const value = event.currentTarget.value;
+          setDraft(value);
+          setQuery(value);
           setOpen(true);
           setActive(-1);
         }}

@@ -96,3 +96,39 @@ test("react: SearchBox renders results and handles keyboard", () => {
     root.unmount();
   });
 });
+
+test("react: an IME composition does not search the kana", () => {
+  const { reader } = buildAndOpen(DOCS);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  act(() => {
+    root.render(createElement(SearchBox, { reader }));
+  });
+
+  const input = host.querySelector("input");
+  if (!(input instanceof HTMLInputElement)) throw new TypeError("no input");
+  // oxlint-disable-next-line typescript/unbound-method -- the native setter is the point
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  const list = host.querySelector("ul");
+  if (!(list instanceof HTMLUListElement)) throw new TypeError("no list");
+
+  act(() => {
+    input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  });
+  act(() => {
+    setter?.call(input, "ちけっと");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(list.innerHTML).toBe("");
+
+  act(() => {
+    setter?.call(input, "チケット");
+    input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  });
+  expect(list.innerHTML).toContain("チケットと料金");
+
+  act(() => {
+    root.unmount();
+  });
+});
