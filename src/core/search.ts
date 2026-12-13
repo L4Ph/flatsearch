@@ -1,5 +1,4 @@
 import type { Reader } from "./format.ts";
-import { icuTokenizer, type Tokenizer } from "./postings.ts";
 
 export interface SearchResult {
   url: string;
@@ -46,12 +45,17 @@ interface Candidate {
 
 interface Context {
   reader: Reader;
-  tokenizer: Tokenizer;
   docCount: number;
   avgLength: number;
-  tokensOf(doc: number): string[];
-  /** The document title, tokenised the same way as the text. */
-  titleTokensOf(doc: number): Set<string>;
+  /** NFKC + lowercase text, used for CJK substring matching. */
+  normOf(doc: number): string;
+  /** Latin tokens with their character offsets. */
+  latinOf(doc: number): LatinToken[];
+}
+
+interface LatinToken {
+  text: string;
+  at: number;
 }
 
 interface QueryTerm {
@@ -66,30 +70,63 @@ interface QueryTerm {
   idf: number;
 }
 
+interface Phrase {
+  /** Set when the phrase contains CJK; matched as a substring of the text. */
+  cjk: string | null;
+  /** Latin token sequence, matched against the document's tokens. */
+  tokens: string[];
+}
+
 const PREFIX_MIN_LENGTH = 4;
 const PREFIX_MAX_TERMS = 64;
 /** How much a related form is worth next to the exact token. */
 const RELATED_WEIGHT = 0.25;
 
 const LATIN_WORD = /^[a-z0-9]+$/u;
+const LATIN_TOKEN = /[a-z0-9]+/gu;
 
-function makeTitleCache(reader: Reader, tokenizer: Tokenizer): (doc: number) => Set<string> {
-  const cache = new Map<number, Set<string>>();
+const normalize = (text: string): string => text.normalize("NFKC").toLowerCase();
+const isCjk = (term: string): boolean => CJK.test(term);
+
+const latinTokens = (text: string): LatinToken[] => {
+  const out: LatinToken[] = [];
+  for (const match of text.matchAll(LATIN_TOKEN)) out.push({ text: match[0], at: match.index });
+  return out;
+};
+
+/** Non-overlapping occurrences of `needle` in `haystack`. */
+function countOccurrences(haystack: string, needle: string): number {
+  if (needle === "") return 0;
+  let count = 0;
+  let at = haystack.indexOf(needle);
+  while (at >= 0) {
+    count++;
+    at = haystack.indexOf(needle, at + needle.length);
+  }
+  return count;
+}
+
+function makeNormCache(reader: Reader): (doc: number) => string {
+  const cache = new Map<number, string>();
   return (doc) => {
     const hit = cache.get(doc);
-    if (hit) return hit;
-    const tokens = new Set(tokenizer.tokenize(reader.doc(doc).title));
-    cache.set(doc, tokens);
-    return tokens;
+    if (hit !== undefined) return hit;
+    const text = normalize(reader.text(doc));
+    if (cache.size >= TOKEN_CACHE_MAX) {
+      const oldest = cache.keys().next();
+      if (oldest.done !== true) cache.delete(oldest.value);
+    }
+    cache.set(doc, text);
+    return text;
   };
 }
 
-function makeTokenCache(reader: Reader, tokenizer: Tokenizer): (doc: number) => string[] {
-  const cache = new Map<number, string[]>();
+function makeLatinCache(reader: Reader): (doc: number) => LatinToken[] {
+  const cache = new Map<number, LatinToken[]>();
   return (doc) => {
     const hit = cache.get(doc);
-    if (hit) return hit;
-    const tokens = tokenizer.tokenize(reader.text(doc));
+    if (hit !== undefined) return hit;
+    const tokens = latinTokens(reader.text(doc).toLowerCase());
     if (cache.size >= TOKEN_CACHE_MAX) {
       const oldest = cache.keys().next();
       if (oldest.done !== true) cache.delete(oldest.value);
@@ -117,12 +154,6 @@ const INFLECTIONS = ["", "s", "es", "ed", "d", "ing", "ly", "er", "est"];
 const isTerm = (reader: Reader, term: string): boolean =>
   reader.termsWithPrefix(term, 1)[0] === term;
 
-/**
- * Stems obtained by stripping a suffix, kept only when the result is a real
- * term in this index. Stripping "s" from "refunds" yields "refund", which is a
- * term, so the whole refund family joins the query. Stripping "s" from "class"
- * yields "clas", which is not, so "class" is left alone.
- */
 function strippedRoots(reader: Reader, word: string): string[] {
   const candidates = new Set<string>();
   for (const [suffix, replacement] of STRIPPED) {
@@ -139,14 +170,6 @@ function strippedRoots(reader: Reader, word: string): string[] {
   return [...candidates].filter((candidate) => isTerm(reader, candidate));
 }
 
-/**
- * Related surface forms for one query token.
- *
- * Prefix expansion covers the forward direction ("refund" reaches "refunds",
- * "refunding", "refundable"); stripped roots cover the reverse ("classes"
- * reaches "class"). The exact token always outranks both in the second pass,
- * which is what keeps "class" from losing to "classic".
- */
 function relatedForms(reader: Reader, word: string): Set<string> {
   const forms = new Set<string>();
   if (!LATIN_WORD.test(word) || word.length < PREFIX_MIN_LENGTH) return forms;
@@ -197,11 +220,6 @@ function makeLangFilter(
   };
 }
 
-/**
- * Pass 1: document-level presence with idf weighting. No term frequencies are
- * stored in the artifact, so the first pass only ranks documents by which query
- * terms they contain; related forms count for less.
- */
 function firstPass(
   ctx: Context,
   queryTerms: QueryTerm[],
@@ -220,18 +238,23 @@ function firstPass(
   return { scores, candidates };
 }
 
-/** BM25 with real term frequencies read back from the candidate's text. */
-function bm25(ctx: Context, queryTerms: QueryTerm[], tokens: string[]): number {
-  const dl = tokens.length || 1;
+/** BM25 with term frequencies read back from the candidate's text. */
+function bm25(ctx: Context, doc: number, queryTerms: QueryTerm[]): number {
+  const latin = ctx.latinOf(doc);
+  const dl = ctx.normOf(doc).length || 1;
   let score = 0;
   for (const term of queryTerms) {
-    let tfExact = 0;
-    let tfRelated = 0;
-    for (const token of tokens) {
-      if (token === term.text) tfExact++;
-      else if (term.forms.has(token)) tfRelated++;
+    let tf = 0;
+    if (isCjk(term.text)) {
+      const text = ctx.normOf(doc);
+      tf = countOccurrences(text, term.text);
+      for (const form of term.forms) tf += RELATED_WEIGHT * countOccurrences(text, form);
+    } else {
+      for (const token of latin) {
+        if (token.text === term.text) tf += 1;
+        else if (term.forms.has(token.text)) tf += RELATED_WEIGHT;
+      }
     }
-    const tf = tfExact + RELATED_WEIGHT * tfRelated;
     if (tf === 0) continue;
     score += term.idf * ((tf * (K1 + 1)) / (tf + K1 * (1 - B + (B * dl) / ctx.avgLength)));
   }
@@ -240,9 +263,73 @@ function bm25(ctx: Context, queryTerms: QueryTerm[], tokens: string[]): number {
 
 interface RerankInput {
   queryTerms: QueryTerm[];
-  phrases: string[][];
+  phrases: Phrase[];
   pool: number[];
   proximity: boolean;
+}
+
+/** True when `seq` occurs as a contiguous token subsequence of `tokens`. */
+function containsSequence(tokens: LatinToken[], seq: string[]): boolean {
+  if (seq.length === 0) return true;
+  outer: for (let i = 0; i + seq.length <= tokens.length; i++) {
+    for (let j = 0; j < seq.length; j++) if (tokens[i + j].text !== seq[j]) continue outer;
+    return true;
+  }
+  return false;
+}
+
+function matchesPhrase(ctx: Context, doc: number, phrase: Phrase): boolean {
+  if (phrase.cjk !== null) return ctx.normOf(doc).includes(phrase.cjk);
+  return containsSequence(ctx.latinOf(doc), phrase.tokens);
+}
+
+interface Mark {
+  at: number;
+  tag: number;
+}
+
+/**
+ * Smallest character window that covers one occurrence of every term, or null
+ * when the document is missing one. Positions are character offsets, so CJK
+ * and Latin terms share a scale; the score divides by the sum of the term
+ * lengths to make the window comparable across scripts.
+ */
+function minSpan(ctx: Context, doc: number, terms: string[]): number | null {
+  const marks: Mark[] = [];
+  const norm = ctx.normOf(doc);
+  terms.forEach((term, tag) => {
+    if (isCjk(term)) {
+      let at = norm.indexOf(term);
+      while (at >= 0) {
+        marks.push({ at, tag });
+        at = norm.indexOf(term, at + term.length);
+      }
+    } else {
+      for (const token of ctx.latinOf(doc))
+        if (token.text === term) marks.push({ at: token.at, tag });
+    }
+  });
+  if (marks.length < terms.length) return null;
+  marks.sort((a, b) => a.at - b.at);
+
+  const seen = new Map<number, number>();
+  let distinct = 0;
+  let best = Number.POSITIVE_INFINITY;
+  let left = 0;
+  for (let right = 0; right < marks.length; right++) {
+    const next = (seen.get(marks[right].tag) ?? 0) + 1;
+    seen.set(marks[right].tag, next);
+    if (next === 1) distinct++;
+    while (distinct === terms.length) {
+      best = Math.min(best, marks[right].at - marks[left].at + 1);
+      const leftTag = marks[left].tag;
+      const leftCount = (seen.get(leftTag) ?? 0) - 1;
+      seen.set(leftTag, leftCount);
+      if (leftCount === 0) distinct--;
+      left++;
+    }
+  }
+  return Number.isFinite(best) ? best : null;
 }
 
 /** Pass 2: re-score candidates with tf, drop documents that miss a phrase, and
@@ -252,19 +339,16 @@ function rerank(ctx: Context, input: RerankInput): Candidate[] {
   const terms = queryTerms.map((term) => term.text);
   const out: Candidate[] = [];
   for (const doc of pool) {
-    const tokens = ctx.tokensOf(doc);
-    if (phrases.length > 0 && !phrases.every((phrase) => containsSequence(tokens, phrase)))
-      continue;
-    let score = bm25(ctx, queryTerms, tokens);
+    if (phrases.length > 0 && !phrases.every((phrase) => matchesPhrase(ctx, doc, phrase))) continue;
+    let score = bm25(ctx, doc, queryTerms);
 
-    const title = ctx.titleTokensOf(doc);
-    const titleText = ctx.reader.doc(doc).title;
+    const title = normalize(ctx.reader.doc(doc).title);
+    const titleTokens = new Set(latinTokens(title).map((token) => token.text));
     let inTitle = 0;
     for (const term of queryTerms) {
-      const hit =
-        title.has(term.text) ||
-        [...term.forms].some((form) => title.has(form)) ||
-        (CJK.test(term.text) && titleText.includes(term.text));
+      const hit = isCjk(term.text)
+        ? title.includes(term.text)
+        : titleTokens.has(term.text) || [...term.forms].some((form) => titleTokens.has(form));
       if (hit) inTitle++;
     }
     if (inTitle > 0) {
@@ -276,8 +360,11 @@ function rerank(ctx: Context, input: RerankInput): Candidate[] {
     }
 
     if (proximity && terms.length > 1) {
-      const span = minSpan(tokens, terms);
-      if (span !== null) score *= 1 + 2 / span;
+      const span = minSpan(ctx, doc, terms);
+      if (span !== null) {
+        const minimal = terms.reduce((sum, term) => sum + term.length, 0);
+        score *= 1 + 1 / Math.max(1, span / minimal);
+      }
     }
     out.push({ doc, score });
   }
@@ -285,26 +372,21 @@ function rerank(ctx: Context, input: RerankInput): Candidate[] {
   return out;
 }
 
-function toResult(
-  ctx: Context,
-  candidate: Candidate,
-  terms: string[],
-  phrases: string[][],
-): SearchResult {
+function toResult(ctx: Context, candidate: Candidate, needles: string[]): SearchResult {
   const meta = ctx.reader.doc(candidate.doc);
   return {
     url: meta.url,
     title: meta.title,
     lang: meta.lang,
     score: candidate.score,
-    excerpt: makeExcerpt(ctx.reader.text(candidate.doc), terms, phrases),
+    excerpt: makeExcerpt(ctx.reader.text(candidate.doc), needles),
   };
 }
 
 function runQuery(ctx: Context, query: string, opts: SearchOptions): SearchResult[] {
   const limit = opts.limit ?? 10;
   const depth = opts.rerankDepth ?? DEFAULT_RERANK;
-  const { terms, phrases } = parseQuery(query, ctx.tokenizer, ctx.reader);
+  const { terms, phrases, needles } = parseQuery(query, ctx.reader);
   if (terms.length === 0 && phrases.length === 0) return [];
 
   const queryTerms = collectTerms(ctx, terms);
@@ -318,20 +400,23 @@ function runQuery(ctx: Context, query: string, opts: SearchOptions): SearchResul
     proximity: opts.proximity === true,
   });
 
-  return ranked.slice(0, limit).map((candidate) => toResult(ctx, candidate, terms, phrases));
+  return ranked.slice(0, limit).map((candidate) => toResult(ctx, candidate, needles));
 }
 
-export function createSearch(
-  reader: Reader,
-  tokenizer: Tokenizer = icuTokenizer({ dropParticles: true }),
-): Search {
+/** Average document length in characters, the unit bm25 normalises against. */
+function averageChars(reader: Reader): number {
+  let total = 0;
+  for (let doc = 0; doc < reader.docCount; doc++) total += reader.text(doc).length;
+  return total / Math.max(1, reader.docCount);
+}
+
+export function createSearch(reader: Reader): Search {
   const ctx: Context = {
     reader,
-    tokenizer,
     docCount: reader.docCount,
-    avgLength: reader.avgLength,
-    tokensOf: makeTokenCache(reader, tokenizer),
-    titleTokensOf: makeTitleCache(reader, tokenizer),
+    avgLength: averageChars(reader),
+    normOf: makeNormCache(reader),
+    latinOf: makeLatinCache(reader),
   };
   return {
     search(query, opts = {}) {
@@ -376,68 +461,44 @@ function dictionarySplit(reader: Reader, chunk: string): string[] {
 
 function parseQuery(
   query: string,
-  tokenizer: Tokenizer,
   reader: Reader,
-): { terms: string[]; phrases: string[][] } {
+): { terms: string[]; phrases: Phrase[]; needles: string[] } {
   const terms: string[] = [];
-  const phrases: string[][] = [];
+  const phrases: Phrase[] = [];
+  const needles: string[] = [];
+  const add = (token: string): void => {
+    terms.push(token);
+    needles.push(token);
+  };
   const plain = (chunk: string): string[] => {
     if (CJK_CHUNK.test(chunk)) {
       const split = dictionarySplit(reader, chunk);
       if (split.length > 0) return split;
     }
-    return tokenizer.tokenize(chunk);
+    return latinTokens(chunk.toLowerCase()).map((token) => token.text);
   };
   const pattern = /"([^"]+)"|(\S+)/gu;
   for (const match of query.matchAll(pattern)) {
     if (match[1]) {
-      const tokens = tokenizer.tokenize(match[1]);
-      if (tokens.length > 0) phrases.push(tokens);
-      for (const token of tokens) terms.push(token);
+      const phrase = match[1];
+      if (CJK.test(phrase)) {
+        const cjk = phrase.replaceAll(/\s+/gu, "");
+        phrases.push({ cjk, tokens: [] });
+        needles.push(cjk);
+        for (const term of dictionarySplit(reader, cjk)) add(term);
+      } else {
+        const tokens = latinTokens(phrase.toLowerCase()).map((token) => token.text);
+        if (tokens.length > 0) {
+          phrases.push({ cjk: null, tokens });
+          needles.push(tokens.join(" "));
+          for (const token of tokens) add(token);
+        }
+      }
     } else if (match[2]) {
-      for (const token of plain(match[2])) terms.push(token);
+      for (const token of plain(match[2])) add(token);
     }
   }
-  return { terms: [...new Set(terms)], phrases };
-}
-
-/** True when `seq` occurs as a contiguous token subsequence of `tokens`. */
-function containsSequence(tokens: string[], seq: string[]): boolean {
-  if (seq.length === 0) return true;
-  outer: for (let i = 0; i + seq.length <= tokens.length; i++) {
-    for (let j = 0; j < seq.length; j++) if (tokens[i + j] !== seq[j]) continue outer;
-    return true;
-  }
-  return false;
-}
-
-function minSpan(tokens: string[], terms: string[]): number | null {
-  const tagOf = new Map(terms.map((term, index) => [term, index]));
-  const items: Array<{ pos: number; tag: number }> = [];
-  tokens.forEach((token, pos) => {
-    const tag = tagOf.get(token);
-    if (tag !== undefined) items.push({ pos, tag });
-  });
-  if (items.length < terms.length) return null;
-  const seen = new Map<number, number>();
-  let distinct = 0;
-  let best = Number.POSITIVE_INFINITY;
-  let left = 0;
-  for (let right = 0; right < items.length; right++) {
-    const tag = items[right].tag;
-    const next = (seen.get(tag) ?? 0) + 1;
-    seen.set(tag, next);
-    if (next === 1) distinct++;
-    while (distinct === terms.length) {
-      best = Math.min(best, items[right].pos - items[left].pos + 1);
-      const leftTag = items[left].tag;
-      const leftCount = (seen.get(leftTag) ?? 0) - 1;
-      seen.set(leftTag, leftCount);
-      if (leftCount === 0) distinct--;
-      left++;
-    }
-  }
-  return Number.isFinite(best) ? best : null;
+  return { terms: [...new Set(terms)], phrases, needles };
 }
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -455,10 +516,8 @@ function escapeRegExp(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 
-function makeExcerpt(text: string, terms: string[], phrases: string[][]): string {
-  const needles = [...phrases.map((phrase) => phrase.join(" ")), ...terms].filter(
-    (needle) => needle !== "",
-  );
+function makeExcerpt(text: string, all: string[]): string {
+  const needles = all.filter((needle) => needle !== "");
   const haystack = text.normalize("NFKC").toLowerCase();
   let at = -1;
   for (const needle of needles) {

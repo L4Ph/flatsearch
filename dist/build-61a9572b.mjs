@@ -1,4 +1,4 @@
-import { c as sectionName, i as Flag, l as BitWriter, n as buildPostings, o as Section, r as icuTokenizer, s as openIndex, u as writeVarint } from "./postings-884a7a32.mjs";
+import { a as sectionName, i as openIndex, o as BitWriter, r as Section, s as writeVarint, t as Flag } from "./format-cf533a42.mjs";
 // src/core/pdt-write.ts
 /** Building side of the path-decomposed trie. The reader lives in pdt-read.ts
 *  so the browser runtime never bundles the writer. */
@@ -78,6 +78,75 @@ function serialize(p) {
 	out.set(p.terminal, head.length + p.labels.length + p.topology.length);
 	return out;
 }
+// src/core/postings.ts
+const IGNORED = /* @__PURE__ */ new Set([
+	"の",
+	"を",
+	"に",
+	"が",
+	"は",
+	"で",
+	"と",
+	"も",
+	"や",
+	"へ",
+	"から",
+	"まで"
+]);
+/** ICU word segmentation. Requires full-icu (Node ships it since 13). */
+function icuTokenizer(opts = {}) {
+	const seg = new Intl.Segmenter("ja", { granularity: "word" });
+	return {
+		id: "icu",
+		tokenize(text) {
+			const out = [];
+			for (const s of seg.segment(text)) {
+				if (s.isWordLike !== true) continue;
+				if (opts.dropParticles === true && IGNORED.has(s.segment)) continue;
+				const token = s.segment.normalize("NFKC").toLowerCase();
+				if (token.length === 1 && /[\u3040-\u30FF]/u.test(token)) continue;
+				out.push(token);
+			}
+			return out;
+		}
+	};
+}
+function buildPostings(docs, tokenizer) {
+	const byTerm = /* @__PURE__ */ new Map();
+	const docLengths = [];
+	let occurrences = 0;
+	docs.forEach((d, docId) => {
+		let pos = 0;
+		for (const term of tokenizer.tokenize(d.text)) {
+			if (term.length === 0) continue;
+			pos++;
+			let m = byTerm.get(term);
+			if (!m) {
+				m = /* @__PURE__ */ new Map();
+				byTerm.set(term, m);
+			}
+			let list = m.get(docId);
+			if (!list) m.set(docId, list = []);
+			list.push(pos);
+			occurrences++;
+		}
+		docLengths.push(pos);
+	});
+	const terms = [...byTerm.entries()].toSorted(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([term, m]) => ({
+		term,
+		postings: [...m.entries()].toSorted(([a], [b]) => a - b).map(([doc, positions]) => ({
+			doc,
+			positions
+		}))
+	}));
+	return {
+		docs,
+		terms,
+		occurrences,
+		vocabularySize: terms.length,
+		docLengths
+	};
+}
 // src/core/write.ts
 const encoder = new TextEncoder();
 function encodeMeta(docs, lengths) {
@@ -155,8 +224,7 @@ function writeIndex(data) {
 */
 function buildIndex(docs) {
 	const started = performance.now();
-	const tokenizer = icuTokenizer({ dropParticles: true });
-	const P = buildPostings(docs, tokenizer);
+	const P = buildPostings(docs, icuTokenizer({ dropParticles: true }));
 	const terms = P.terms.map((t) => t.term);
 	const dict = serialize(pack(buildTrie(terms)));
 	const postings = [];
@@ -200,4 +268,4 @@ function buildAndOpen(docs) {
 }
 export { buildIndex as n, buildAndOpen as t };
 
-//# sourceMappingURL=build-5dab3290.mjs.map
+//# sourceMappingURL=build-61a9572b.mjs.map

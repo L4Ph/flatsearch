@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { n as buildIndex } from "./build-5dab3290.mjs";
+import { n as buildIndex } from "./build-61a9572b.mjs";
 // src/host/corpus.ts
 const ENTITIES = {
 	amp: "&",

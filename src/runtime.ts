@@ -4,7 +4,6 @@
  */
 export { openIndex, Flag, type Reader } from "./core/format.ts";
 export { createSearch, type Search, type SearchResult, type SearchOptions } from "./core/search.ts";
-export { icuTokenizer, bigramTokenizer, type Tokenizer } from "./core/postings.ts";
 
 import { openIndex, type Reader } from "./core/format.ts";
 

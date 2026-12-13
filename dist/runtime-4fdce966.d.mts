@@ -1,13 +1,4 @@
 import { n as Reader } from "./format-cfb89e40.mjs";
-interface Tokenizer {
-  id: string;
-  tokenize(text: string): string[];
-}
-/** ICU word segmentation. Requires full-icu (Node ships it since 13). */
-declare function icuTokenizer(opts?: {
-  dropParticles?: boolean;
-}): Tokenizer;
-declare function bigramTokenizer(): Tokenizer;
 interface SearchResult {
   url: string;
   title: string;
@@ -30,7 +21,7 @@ interface SearchOptions {
 interface Search {
   search(query: string, opts?: SearchOptions): SearchResult[];
 }
-declare function createSearch(reader: Reader, tokenizer?: Tokenizer): Search;
+declare function createSearch(reader: Reader): Search;
 /**
  * Accepts either the raw artifact (the transport already decompressed it, e.g.
  * `Content-Encoding: br`) or a gzip file for hosts that do not compress.
@@ -39,4 +30,4 @@ declare function createSearch(reader: Reader, tokenizer?: Tokenizer): Search;
 declare function decodeArtifact(bytes: Uint8Array): Promise<Uint8Array>;
 /** Fetch, decode and open an artifact. */
 declare function loadIndex(url: string, init?: RequestInit): Promise<Reader>;
-export { SearchResult as a, bigramTokenizer as c, SearchOptions as i, icuTokenizer as l, loadIndex as n, createSearch as o, Search as r, Tokenizer as s, decodeArtifact as t };
+export { SearchResult as a, SearchOptions as i, loadIndex as n, createSearch as o, Search as r, decodeArtifact as t };
