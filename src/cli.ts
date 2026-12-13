@@ -76,8 +76,16 @@ function parse(argv: string[]): Parsed {
 
 function version(): string {
   const file = new URL("../package.json", import.meta.url);
-  const pkg = JSON.parse(fs.readFileSync(file, "utf8")) as { version?: string };
-  return pkg.version ?? "0.0.0";
+  const pkg: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (
+    typeof pkg === "object" &&
+    pkg !== null &&
+    "version" in pkg &&
+    typeof pkg.version === "string"
+  ) {
+    return pkg.version;
+  }
+  return "0.0.0";
 }
 
 function main(): void {

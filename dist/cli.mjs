@@ -63,7 +63,9 @@ function parse(argv) {
 }
 function version() {
 	const file = new URL("../package.json", import.meta.url);
-	return JSON.parse(fs.readFileSync(file, "utf8")).version ?? "0.0.0";
+	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+	if (typeof pkg === "object" && pkg !== null && "version" in pkg && typeof pkg.version === "string") return pkg.version;
+	return "0.0.0";
 }
 function main() {
 	const parsed = parse(process.argv.slice(2));
