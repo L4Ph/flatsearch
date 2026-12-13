@@ -10,7 +10,7 @@
  * known word. That dictionary is 27,495 entries, which is why this lives in
  * `research/` rather than in the package.
  *
- *   node research/kstem-dict.mjs   # fetch the word list first
+ *   node research/kstem-dict.ts   # fetch the word list first
  */
 export interface DictEntry {
   /** Set when the word maps directly to another word (e.g. "Italians" -> "Italy"). */

@@ -3,7 +3,7 @@
  * (`kstem_examples.txt`, 12k word/stem pairs), then look at the words the
  * project actually cares about.
  *
- *   node research/kstem-dict.mjs   # once
+ *   node research/kstem-dict.ts   # once
  *   node research/krovetz-bench.ts
  */
 import { execFileSync } from "node:child_process";
