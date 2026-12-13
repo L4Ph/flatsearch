@@ -32,8 +32,12 @@ const EXCERPT_BEFORE = 80;
 const EXCERPT_AFTER = 160;
 const DEFAULT_RERANK = 60;
 const TOKEN_CACHE_MAX = 512;
-/** Multiplier added when every query term appears in the page title. */
-const TITLE_WEIGHT = 0.5;
+/** Multiplier when every query term is in the title, and per-term weight otherwise. */
+const TITLE_FULL = 2;
+const TITLE_PARTIAL = 0.25;
+
+/** CJK has no spaces, so compound titles need a substring check. */
+const CJK = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]/u;
 
 interface Candidate {
   doc: number;
@@ -252,11 +256,25 @@ function rerank(ctx: Context, input: RerankInput): Candidate[] {
     if (phrases.length > 0 && !phrases.every((phrase) => containsSequence(tokens, phrase)))
       continue;
     let score = bm25(ctx, queryTerms, tokens);
+
     const title = ctx.titleTokensOf(doc);
+    const titleText = ctx.reader.doc(doc).title;
+    let inTitle = 0;
     for (const term of queryTerms) {
-      const inTitle = title.has(term.text) || [...term.forms].some((form) => title.has(form));
-      if (inTitle) score += term.idf * TITLE_WEIGHT;
+      const hit =
+        title.has(term.text) ||
+        [...term.forms].some((form) => title.has(form)) ||
+        (CJK.test(term.text) && titleText.includes(term.text));
+      if (hit) inTitle++;
     }
+    if (inTitle > 0) {
+      const coverage = inTitle / queryTerms.length;
+      // Full coverage is the strongest signal a title can give. Partial
+      // coverage stays weak so a page matching every term in its body still
+      // beats one that matches fewer but names one of them in its title.
+      score *= coverage === 1 ? TITLE_FULL : 1 + TITLE_PARTIAL * coverage;
+    }
+
     if (proximity && terms.length > 1) {
       const span = minSpan(tokens, terms);
       if (span !== null) score *= 1 + 2 / span;

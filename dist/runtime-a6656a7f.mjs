@@ -6,11 +6,26 @@ const EXCERPT_BEFORE = 80;
 const EXCERPT_AFTER = 160;
 const DEFAULT_RERANK = 60;
 const TOKEN_CACHE_MAX = 512;
+/** Multiplier when every query term is in the title, and per-term weight otherwise. */
+const TITLE_FULL = 2;
+const TITLE_PARTIAL = .25;
+/** CJK has no spaces, so compound titles need a substring check. */
+const CJK = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]/u;
 const PREFIX_MIN_LENGTH = 4;
 const PREFIX_MAX_TERMS = 64;
 /** How much a related form is worth next to the exact token. */
 const RELATED_WEIGHT = .25;
 const LATIN_WORD = /^[a-z0-9]+$/u;
+function makeTitleCache(reader, tokenizer) {
+	const cache = /* @__PURE__ */ new Map();
+	return (doc) => {
+		const hit = cache.get(doc);
+		if (hit) return hit;
+		const tokens = new Set(tokenizer.tokenize(reader.doc(doc).title));
+		cache.set(doc, tokens);
+		return tokens;
+	};
+}
 function makeTokenCache(reader, tokenizer) {
 	const cache = /* @__PURE__ */ new Map();
 	return (doc) => {
@@ -164,6 +179,14 @@ function rerank(ctx, input) {
 		const tokens = ctx.tokensOf(doc);
 		if (phrases.length > 0 && !phrases.every((phrase) => containsSequence(tokens, phrase))) continue;
 		let score = bm25(ctx, queryTerms, tokens);
+		const title = ctx.titleTokensOf(doc);
+		const titleText = ctx.reader.doc(doc).title;
+		let inTitle = 0;
+		for (const term of queryTerms) if (title.has(term.text) || [...term.forms].some((form) => title.has(form)) || CJK.test(term.text) && titleText.includes(term.text)) inTitle++;
+		if (inTitle > 0) {
+			const coverage = inTitle / queryTerms.length;
+			score *= coverage === 1 ? TITLE_FULL : 1 + TITLE_PARTIAL * coverage;
+		}
 		if (proximity && terms.length > 1) {
 			const span = minSpan(tokens, terms);
 			if (span !== null) score *= 1 + 2 / span;
@@ -212,7 +235,8 @@ function createSearch(reader, tokenizer = icuTokenizer({ dropParticles: true }))
 		tokenizer,
 		docCount: reader.docCount,
 		avgLength: reader.avgLength,
-		tokensOf: makeTokenCache(reader, tokenizer)
+		tokensOf: makeTokenCache(reader, tokenizer),
+		titleTokensOf: makeTitleCache(reader, tokenizer)
 	};
 	return { search(query, opts = {}) {
 		return runQuery(ctx, query, opts);
