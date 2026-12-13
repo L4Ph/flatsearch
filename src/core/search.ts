@@ -305,7 +305,7 @@ function toResult(
 function runQuery(ctx: Context, query: string, opts: SearchOptions): SearchResult[] {
   const limit = opts.limit ?? 10;
   const depth = opts.rerankDepth ?? DEFAULT_RERANK;
-  const { terms, phrases } = parseQuery(query, ctx.tokenizer);
+  const { terms, phrases } = parseQuery(query, ctx.tokenizer, ctx.reader);
   if (terms.length === 0 && phrases.length === 0) return [];
 
   const queryTerms = collectTerms(ctx, terms);
@@ -342,9 +342,54 @@ export function createSearch(
   };
 }
 
-function parseQuery(query: string, tokenizer: Tokenizer): { terms: string[]; phrases: string[][] } {
+/** A run of CJK characters with no spaces. */
+const CJK_CHUNK = /^[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]+$/u;
+
+/**
+ * Split a CJK run against the index's own dictionary, longest match first.
+ *
+ * The build used this machine's Intl.Segmenter; the browser ships a different
+ * ICU version and can split the same text differently ("制作" as one word or as
+ * two), which would produce query terms the index never saw. Segmenting with
+ * the dictionary removes that dependency: if 制作 is a term here, it is the
+ * term we search for.
+ */
+function dictionarySplit(reader: Reader, chunk: string): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < chunk.length) {
+    let matched = "";
+    for (let size = Math.min(8, chunk.length - i); size >= 1; size--) {
+      const candidate = chunk.slice(i, i + size);
+      if (isTerm(reader, candidate)) {
+        matched = candidate;
+        break;
+      }
+    }
+    if (matched === "") {
+      i += 1;
+      continue;
+    }
+    out.push(matched);
+    i += matched.length;
+  }
+  return out;
+}
+
+function parseQuery(
+  query: string,
+  tokenizer: Tokenizer,
+  reader: Reader,
+): { terms: string[]; phrases: string[][] } {
   const terms: string[] = [];
   const phrases: string[][] = [];
+  const plain = (chunk: string): string[] => {
+    if (CJK_CHUNK.test(chunk)) {
+      const split = dictionarySplit(reader, chunk);
+      if (split.length > 0) return split;
+    }
+    return tokenizer.tokenize(chunk);
+  };
   const pattern = /"([^"]+)"|(\S+)/gu;
   for (const match of query.matchAll(pattern)) {
     if (match[1]) {
@@ -352,7 +397,7 @@ function parseQuery(query: string, tokenizer: Tokenizer): { terms: string[]; phr
       if (tokens.length > 0) phrases.push(tokens);
       for (const token of tokens) terms.push(token);
     } else if (match[2]) {
-      for (const token of tokenizer.tokenize(match[2])) terms.push(token);
+      for (const token of plain(match[2])) terms.push(token);
     }
   }
   return { terms: [...new Set(terms)], phrases };

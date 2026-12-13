@@ -212,7 +212,7 @@ function toResult(ctx, candidate, terms, phrases, hasText) {
 function runQuery(ctx, query, opts) {
 	const limit = opts.limit ?? 10;
 	const depth = opts.rerankDepth ?? DEFAULT_RERANK;
-	const { terms, phrases } = parseQuery(query, ctx.tokenizer);
+	const { terms, phrases } = parseQuery(query, ctx.tokenizer, ctx.reader);
 	if (terms.length === 0 && phrases.length === 0) return [];
 	const queryTerms = collectTerms(ctx, terms);
 	const first = firstPass(ctx, queryTerms, makeLangFilter(ctx, opts.lang));
@@ -242,14 +242,53 @@ function createSearch(reader, tokenizer = icuTokenizer({ dropParticles: true }))
 		return runQuery(ctx, query, opts);
 	} };
 }
-function parseQuery(query, tokenizer) {
+/** A run of CJK characters with no spaces. */
+const CJK_CHUNK = /^[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]+$/u;
+/**
+* Split a CJK run against the index's own dictionary, longest match first.
+*
+* The build used this machine's Intl.Segmenter; the browser ships a different
+* ICU version and can split the same text differently ("制作" as one word or as
+* two), which would produce query terms the index never saw. Segmenting with
+* the dictionary removes that dependency: if 制作 is a term here, it is the
+* term we search for.
+*/
+function dictionarySplit(reader, chunk) {
+	const out = [];
+	let i = 0;
+	while (i < chunk.length) {
+		let matched = "";
+		for (let size = Math.min(8, chunk.length - i); size >= 1; size--) {
+			const candidate = chunk.slice(i, i + size);
+			if (isTerm(reader, candidate)) {
+				matched = candidate;
+				break;
+			}
+		}
+		if (matched === "") {
+			i += 1;
+			continue;
+		}
+		out.push(matched);
+		i += matched.length;
+	}
+	return out;
+}
+function parseQuery(query, tokenizer, reader) {
 	const terms = [];
 	const phrases = [];
+	const plain = (chunk) => {
+		if (CJK_CHUNK.test(chunk)) {
+			const split = dictionarySplit(reader, chunk);
+			if (split.length > 0) return split;
+		}
+		return tokenizer.tokenize(chunk);
+	};
 	for (const match of query.matchAll(/"([^"]+)"|(\S+)/gu)) if (match[1]) {
 		const tokens = tokenizer.tokenize(match[1]);
 		if (tokens.length > 0) phrases.push(tokens);
 		for (const token of tokens) terms.push(token);
-	} else if (match[2]) for (const token of tokenizer.tokenize(match[2])) terms.push(token);
+	} else if (match[2]) for (const token of plain(match[2])) terms.push(token);
 	return {
 		terms: [...new Set(terms)],
 		phrases
