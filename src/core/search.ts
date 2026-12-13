@@ -290,7 +290,6 @@ function toResult(
   candidate: Candidate,
   terms: string[],
   phrases: string[][],
-  hasText: boolean,
 ): SearchResult {
   const meta = ctx.reader.doc(candidate.doc);
   return {
@@ -298,7 +297,7 @@ function toResult(
     title: meta.title,
     lang: meta.lang,
     score: candidate.score,
-    excerpt: hasText ? makeExcerpt(ctx.reader.text(candidate.doc), terms, phrases) : "",
+    excerpt: makeExcerpt(ctx.reader.text(candidate.doc), terms, phrases),
   };
 }
 
@@ -310,17 +309,16 @@ function runQuery(ctx: Context, query: string, opts: SearchOptions): SearchResul
 
   const queryTerms = collectTerms(ctx, terms);
   const first = firstPass(ctx, queryTerms, makeLangFilter(ctx, opts.lang));
-  const hasText = (ctx.reader.flags & 1) !== 0;
-  const poolSize = hasText ? Math.min(first.candidates.length, Math.max(limit * 4, depth)) : limit;
+  const poolSize = Math.min(first.candidates.length, Math.max(limit * 4, depth));
   const pool = first.candidates.slice(0, poolSize);
+  const ranked = rerank(ctx, {
+    queryTerms,
+    phrases,
+    pool,
+    proximity: opts.proximity === true,
+  });
 
-  const ranked = hasText
-    ? rerank(ctx, { queryTerms, phrases, pool, proximity: opts.proximity === true })
-    : pool.map((doc) => ({ doc, score: first.scores[doc] }));
-
-  return ranked
-    .slice(0, limit)
-    .map((candidate) => toResult(ctx, candidate, terms, phrases, hasText));
+  return ranked.slice(0, limit).map((candidate) => toResult(ctx, candidate, terms, phrases));
 }
 
 export function createSearch(

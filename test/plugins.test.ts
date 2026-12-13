@@ -80,12 +80,3 @@ test("runtime: DecompressionStream handles a gzipped artifact", async () => {
   assert.deepEqual(reader.postings("圧縮"), [1]);
   assert.equal(decoded.length, built.bytes.length);
 });
-
-test("plugin: pregzip writes a companion .gz", () => {
-  const root = site();
-  const plugin = vite({ silent: true, pregzip: true });
-  plugin.configResolved({ root, build: { outDir: "dist" } });
-  plugin.closeBundle();
-  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index")));
-  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index.gz")));
-});

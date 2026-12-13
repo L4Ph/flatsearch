@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { emitIndex, report, type PluginOptions } from "./emit.ts";
+import { emitIndex, INDEX_FILE, report, type PluginOptions } from "./emit.ts";
 
 interface BuildDoneArgs {
   dir: URL;
@@ -48,10 +48,7 @@ export function flatsearch(opts: PluginOptions = {}) {
   let outDir: URL | undefined;
 
   const buildFile = (): string =>
-    path.join(
-      fileURLToPath(outDir ?? new URL("dist", import.meta.url)),
-      opts.outFile ?? "flatsearch.index",
-    );
+    path.join(fileURLToPath(outDir ?? new URL("dist", import.meta.url)), INDEX_FILE);
 
   return {
     name: "flatsearch",
@@ -61,7 +58,7 @@ export function flatsearch(opts: PluginOptions = {}) {
       },
       "astro:build:done": ({ dir }: BuildDoneArgs) => {
         outDir = dir;
-        report(emitIndex(fileURLToPath(dir), opts), opts.silent);
+        report(emitIndex(fileURLToPath(dir)), opts.silent);
       },
       "astro:server:setup": ({ server, logger }: ServerSetupArgs) => {
         const file = buildFile();

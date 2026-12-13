@@ -1,6 +1,5 @@
 import { writeVarint } from "./varint.ts";
 import {
-  Flag,
   HEADER_SIZE,
   MAGIC,
   MAX_SECTIONS,
@@ -60,8 +59,8 @@ export function writeIndex(data: IndexData): { bytes: Uint8Array; stats: Record<
     [Section.postings, data.postings],
     [Section.postingLen, data.postingLen],
     [Section.meta, encodeMeta(data.docs, data.lengths)],
+    [Section.text, encodeText(data.docs)],
   ];
-  if (data.flags & Flag.hasText) sections.push([Section.text, encodeText(data.docs)]);
 
   if (sections.length > MAX_SECTIONS)
     throw new Error(`flatsearch: at most ${MAX_SECTIONS} sections`);

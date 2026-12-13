@@ -1,35 +1,34 @@
 import fs from "node:fs";
 import path from "node:path";
-import zlib from "node:zlib";
-import { buildIndex, type BuildOptions } from "../core/build.ts";
+import { buildIndex } from "../core/build.ts";
 import { loadSite } from "./corpus.ts";
 
-export interface PluginOptions extends BuildOptions {
-  /** File name inside the output directory. */
-  outFile?: string;
+export interface PluginOptions {
   /** Log what was written. */
   silent?: boolean;
-  /** Also write `<file>.gz` for hosts that do not compress responses. */
-  pregzip?: boolean;
 }
+
+/** The artifact name. Fixed: the client and every adapter agree on it. */
+export const INDEX_FILE = "flatsearch.index";
 
 /**
  * Shared work for every bundler adapter: read the emitted HTML, build the
  * artifact, write it next to the site.
  */
-export function emitIndex(
-  outDir: string,
-  opts: PluginOptions = {},
-): { file: string; bytes: number; docs: number; terms: number; ms: number } {
+export function emitIndex(outDir: string): {
+  file: string;
+  bytes: number;
+  docs: number;
+  terms: number;
+  ms: number;
+} {
   const started = performance.now();
   const docs = loadSite(outDir);
   if (docs.length === 0) throw new Error(`flatsearch: no HTML under ${outDir}`);
-  const built = buildIndex(docs, opts);
-  const file = path.join(outDir, opts.outFile ?? "flatsearch.index");
+  const built = buildIndex(docs);
+  const file = path.join(outDir, INDEX_FILE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, built.bytes);
-  if (opts.pregzip === true)
-    fs.writeFileSync(`${file}.gz`, zlib.gzipSync(built.bytes, { level: 9 }));
   return {
     file,
     bytes: built.bytes.length,

@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import zlib from "node:zlib";
 import { n as buildIndex } from "./build-5dab3290.mjs";
 // src/host/corpus.ts
 const ENTITIES = {
@@ -46,19 +45,20 @@ function loadSite(root) {
 	}).filter((d) => d.text.length > 0);
 }
 // src/host/emit.ts
+/** The artifact name. Fixed: the client and every adapter agree on it. */
+const INDEX_FILE = "flatsearch.index";
 /**
 * Shared work for every bundler adapter: read the emitted HTML, build the
 * artifact, write it next to the site.
 */
-function emitIndex(outDir, opts = {}) {
+function emitIndex(outDir) {
 	const started = performance.now();
 	const docs = loadSite(outDir);
 	if (docs.length === 0) throw new Error(`flatsearch: no HTML under ${outDir}`);
-	const built = buildIndex(docs, opts);
-	const file = path.join(outDir, opts.outFile ?? "flatsearch.index");
+	const built = buildIndex(docs);
+	const file = path.join(outDir, INDEX_FILE);
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	fs.writeFileSync(file, built.bytes);
-	if (opts.pregzip === true) fs.writeFileSync(`${file}.gz`, zlib.gzipSync(built.bytes, { level: 9 }));
 	return {
 		file,
 		bytes: built.bytes.length,
@@ -72,6 +72,6 @@ function report(result, silent) {
 	const kb = (result.bytes / 1024).toFixed(1);
 	console.log(`flatsearch: ${result.docs} pages, ${result.terms} terms -> ${result.file} (${kb} KB, ${result.ms.toFixed(0)} ms)`);
 }
-export { report as n, emitIndex as t };
+export { emitIndex as n, report as r, INDEX_FILE as t };
 
 //# sourceMappingURL=emit-5271a61a.mjs.map

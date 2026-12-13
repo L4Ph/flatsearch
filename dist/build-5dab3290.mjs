@@ -112,9 +112,9 @@ function writeIndex(data) {
 		[Section.dict, data.dict],
 		[Section.postings, data.postings],
 		[Section.postingLen, data.postingLen],
-		[Section.meta, encodeMeta(data.docs, data.lengths)]
+		[Section.meta, encodeMeta(data.docs, data.lengths)],
+		[Section.text, encodeText(data.docs)]
 	];
-	if (data.flags & Flag.hasText) sections.push([Section.text, encodeText(data.docs)]);
 	if (sections.length > 8) throw new Error(`flatsearch: at most 8 sections`);
 	const packed = sections;
 	const total = 120 + packed.reduce((a, [, b]) => a + b.length, 0);
@@ -153,11 +153,9 @@ function writeIndex(data) {
 * and lets the second pass compute proximity from the text itself
 * (docs/RESULTS.md sections 4-5).
 */
-function buildIndex(docs, opts = {}) {
-	if ("positions" in opts) throw new Error("flatsearch: positions are not stored; the page text is shipped instead and proximity is computed from it");
+function buildIndex(docs) {
 	const started = performance.now();
-	const tokenizer = opts.tokenizer ?? icuTokenizer({ dropParticles: true });
-	const withText = opts.text ?? true;
+	const tokenizer = icuTokenizer({ dropParticles: true });
 	const P = buildPostings(docs, tokenizer);
 	const terms = P.terms.map((t) => t.term);
 	const dict = serialize(pack(buildTrie(terms)));
@@ -174,8 +172,7 @@ function buildIndex(docs, opts = {}) {
 		for (const b of encoded) postings.push(b);
 		writeVarint(postingLen, encoded.length);
 	}
-	let flags = 0;
-	if (withText) flags |= Flag.hasText;
+	const flags = Flag.hasText;
 	const { bytes, stats } = writeIndex({
 		docs,
 		lengths: P.docLengths,
@@ -194,8 +191,8 @@ function buildIndex(docs, opts = {}) {
 	};
 }
 /** Convenience for tests: build, then open. */
-function buildAndOpen(docs, opts = {}) {
-	const result = buildIndex(docs, opts);
+function buildAndOpen(docs) {
+	const result = buildIndex(docs);
 	return {
 		reader: openIndex(result.bytes),
 		result

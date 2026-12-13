@@ -65,13 +65,9 @@ import { pluginFlatsearch } from "flatsearch/rsbuild";
 export default { plugins: [pluginFlatsearch()] };
 ```
 
-| Option      | Default            |                                                            |
-| ----------- | ------------------ | ---------------------------------------------------------- |
-| `outFile`   | `flatsearch.index` | file name inside the output directory                      |
-| `text`      | `true`             | embed the page text (excerpts, phrases, proximity need it) |
-| `pregzip`   | `false`            | also write `<file>.gz`                                     |
-| `silent`    | `false`            | skip the stats line                                        |
-| `tokenizer` | ICU                | custom tokenizer for the build (advanced)                  |
+The only option is `silent`, which skips the stats line. The artifact is always
+`flatsearch.index`, always carries the page text, and is written next to your
+site.
 
 `astro dev` serves the index from your last `astro build`; it warns at startup
 when that file does not exist yet.
@@ -85,8 +81,8 @@ Jekyll, Eleventy, Next export, plain HTML:
 npx flatsearch --site public
 ```
 
-`--out-file <name>`, `--no-text`, `--pregzip`, `--silent`. The CLI and the
-adapters call the same code, so the artifact is identical.
+`--site` and `--silent`; the CLI and the adapters call the same code, so the
+artifact is identical.
 
 ### Indexed text
 

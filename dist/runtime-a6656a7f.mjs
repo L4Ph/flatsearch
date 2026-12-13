@@ -199,14 +199,14 @@ function rerank(ctx, input) {
 	out.sort((a, b) => b.score - a.score);
 	return out;
 }
-function toResult(ctx, candidate, terms, phrases, hasText) {
+function toResult(ctx, candidate, terms, phrases) {
 	const meta = ctx.reader.doc(candidate.doc);
 	return {
 		url: meta.url,
 		title: meta.title,
 		lang: meta.lang,
 		score: candidate.score,
-		excerpt: hasText ? makeExcerpt(ctx.reader.text(candidate.doc), terms, phrases) : ""
+		excerpt: makeExcerpt(ctx.reader.text(candidate.doc), terms, phrases)
 	};
 }
 function runQuery(ctx, query, opts) {
@@ -216,18 +216,13 @@ function runQuery(ctx, query, opts) {
 	if (terms.length === 0 && phrases.length === 0) return [];
 	const queryTerms = collectTerms(ctx, terms);
 	const first = firstPass(ctx, queryTerms, makeLangFilter(ctx, opts.lang));
-	const hasText = (ctx.reader.flags & 1) !== 0;
-	const poolSize = hasText ? Math.min(first.candidates.length, Math.max(limit * 4, depth)) : limit;
-	const pool = first.candidates.slice(0, poolSize);
-	return (hasText ? rerank(ctx, {
+	const poolSize = Math.min(first.candidates.length, Math.max(limit * 4, depth));
+	return rerank(ctx, {
 		queryTerms,
 		phrases,
-		pool,
+		pool: first.candidates.slice(0, poolSize),
 		proximity: opts.proximity === true
-	}) : pool.map((doc) => ({
-		doc,
-		score: first.scores[doc]
-	}))).slice(0, limit).map((candidate) => toResult(ctx, candidate, terms, phrases, hasText));
+	}).slice(0, limit).map((candidate) => toResult(ctx, candidate, terms, phrases));
 }
 function createSearch(reader, tokenizer = icuTokenizer({ dropParticles: true })) {
 	const ctx = {

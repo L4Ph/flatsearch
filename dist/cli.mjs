@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { n as report, t as emitIndex } from "./emit-5271a61a.mjs";
+import { n as emitIndex, r as report } from "./emit-5271a61a.mjs";
 // src/cli.ts
 /**
 * flatsearch — build a search index for a directory of static HTML.
@@ -22,9 +22,6 @@ Usage:
 
 Options:
   -s, --site <dir>    Directory of built HTML
-      --out-file <n>  Index file name inside <dir> (default: flatsearch.index)
-      --no-text       Do not embed page text (smaller; no excerpts or phrases)
-      --pregzip       Also write <file>.gz
       --silent        Do not print stats
   -v, --version       Print the version
   -h, --help          Print this message`;
@@ -46,9 +43,6 @@ function parse(argv) {
 		if (arg === "--help" || arg === "-h") return "help";
 		if (arg === "--version" || arg === "-v") return "version";
 		if (arg === "--site" || arg === "-s") options.site = value();
-		else if (arg === "--out-file") options.outFile = value();
-		else if (arg === "--no-text") options.text = false;
-		else if (arg === "--pregzip") options.pregzip = true;
 		else if (arg === "--silent") options.silent = true;
 		else if (arg.startsWith("-")) fail(`unknown option ${arg}`);
 		else positional.push(arg);
@@ -80,13 +74,7 @@ function main() {
 	const dir = path.resolve(parsed.site);
 	if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) fail(`${parsed.site} is not a directory`);
 	try {
-		const result = emitIndex(dir, {
-			...parsed.outFile === void 0 ? {} : { outFile: parsed.outFile },
-			...parsed.text === void 0 ? {} : { text: parsed.text },
-			...parsed.pregzip === void 0 ? {} : { pregzip: parsed.pregzip },
-			silent: parsed.silent
-		});
-		report(result, parsed.silent);
+		report(emitIndex(dir), parsed.silent);
 	} catch (cause) {
 		fail(cause instanceof Error ? cause.message : String(cause));
 	}

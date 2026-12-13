@@ -1,4 +1,4 @@
-import { n as report, t as emitIndex } from "./emit-5271a61a.mjs";
+import { n as emitIndex, r as report } from "./emit-5271a61a.mjs";
 // src/host/rsbuild.ts
 /**
 * Rsbuild plugin.
@@ -12,7 +12,7 @@ function pluginFlatsearch(opts = {}) {
 		name: "flatsearch",
 		setup(api) {
 			api.onAfterBuild(() => {
-				report(emitIndex(api.context.distPath, opts), opts.silent);
+				report(emitIndex(api.context.distPath), opts.silent);
 			});
 		}
 	};

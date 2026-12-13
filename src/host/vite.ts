@@ -27,7 +27,7 @@ export function flatsearch(opts: PluginOptions = {}) {
     },
     closeBundle() {
       try {
-        report(emitIndex(outDir, opts), opts.silent);
+        report(emitIndex(outDir), opts.silent);
       } catch (err) {
         if (opts.silent === true) return;
         throw err;

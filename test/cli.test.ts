@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, expect } from "vite-plus/test";
-import { Flag, openIndex } from "../src/core/format.ts";
+import { openIndex } from "../src/core/format.ts";
 import { createSearch } from "../src/core/search.ts";
 
 const CLI = new URL("../src/cli.ts", import.meta.url).pathname;
@@ -41,19 +41,6 @@ test("cli: a positional directory works too", () => {
   const dir = site();
   expect(run([dir, "--silent"]).status).toBe(0);
   expect(fs.existsSync(path.join(dir, "flatsearch.index"))).toBe(true);
-});
-
-test("cli: --no-text drops the text section", () => {
-  const dir = site();
-  expect(run(["--site", dir, "--no-text", "--silent"]).status).toBe(0);
-  const reader = openIndex(fs.readFileSync(path.join(dir, "flatsearch.index")));
-  expect(reader.flags & Flag.hasText).toBe(0);
-});
-
-test("cli: --pregzip writes a gzip copy", () => {
-  const dir = site();
-  expect(run(["--site", dir, "--pregzip", "--silent"]).status).toBe(0);
-  expect(fs.existsSync(path.join(dir, "flatsearch.index.gz"))).toBe(true);
 });
 
 test("cli: a missing site directory exits non-zero", () => {

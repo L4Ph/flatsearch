@@ -1,5 +1,5 @@
 import path from "node:path";
-import { n as report, t as emitIndex } from "./emit-5271a61a.mjs";
+import { n as emitIndex, r as report } from "./emit-5271a61a.mjs";
 // src/host/vite.ts
 /**
 * Vite plugin. Runs after the bundle is written, reads the emitted HTML and
@@ -19,7 +19,7 @@ function flatsearch(opts = {}) {
 		},
 		closeBundle() {
 			try {
-				report(emitIndex(outDir, opts), opts.silent);
+				report(emitIndex(outDir), opts.silent);
 			} catch (err) {
 				if (opts.silent === true) return;
 				throw err;

@@ -22,18 +22,12 @@ Usage:
 
 Options:
   -s, --site <dir>    Directory of built HTML
-      --out-file <n>  Index file name inside <dir> (default: flatsearch.index)
-      --no-text       Do not embed page text (smaller; no excerpts or phrases)
-      --pregzip       Also write <file>.gz
       --silent        Do not print stats
   -v, --version       Print the version
   -h, --help          Print this message`;
 
 interface Options {
   site: string;
-  outFile?: string;
-  text?: boolean;
-  pregzip?: boolean;
   silent?: boolean;
 }
 
@@ -60,9 +54,6 @@ function parse(argv: string[]): Parsed {
     if (arg === "--help" || arg === "-h") return "help";
     if (arg === "--version" || arg === "-v") return "version";
     if (arg === "--site" || arg === "-s") options.site = value();
-    else if (arg === "--out-file") options.outFile = value();
-    else if (arg === "--no-text") options.text = false;
-    else if (arg === "--pregzip") options.pregzip = true;
     else if (arg === "--silent") options.silent = true;
     else if (arg.startsWith("-")) fail(`unknown option ${arg}`);
     else positional.push(arg);
@@ -105,13 +96,7 @@ function main(): void {
   }
 
   try {
-    const result = emitIndex(dir, {
-      ...(parsed.outFile === undefined ? {} : { outFile: parsed.outFile }),
-      ...(parsed.text === undefined ? {} : { text: parsed.text }),
-      ...(parsed.pregzip === undefined ? {} : { pregzip: parsed.pregzip }),
-      silent: parsed.silent,
-    });
-    report(result, parsed.silent);
+    report(emitIndex(dir), parsed.silent);
   } catch (cause) {
     fail(cause instanceof Error ? cause.message : String(cause));
   }

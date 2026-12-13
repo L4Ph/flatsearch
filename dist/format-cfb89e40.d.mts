@@ -1,12 +1,3 @@
-interface Tokenizer {
-  id: string;
-  tokenize(text: string): string[];
-}
-/** ICU word segmentation. Requires full-icu (Node ships it since 13). */
-declare function icuTokenizer(opts?: {
-  dropParticles?: boolean;
-}): Tokenizer;
-declare function bigramTokenizer(): Tokenizer;
 declare const Flag: {
   readonly hasText: 1;
   readonly hasPositions: 2;
@@ -33,4 +24,4 @@ interface Reader {
   completions(prefix: string, limit?: number): string[];
 }
 declare function openIndex(bytes: Uint8Array): Reader;
-export { bigramTokenizer as a, Tokenizer as i, Reader as n, icuTokenizer as o, openIndex as r, Flag as t };
+export { Reader as n, openIndex as r, Flag as t };

@@ -1,4 +1,4 @@
-import { a as SearchResult } from "./runtime-4fdce966.mjs";
+import { a as SearchResult } from "./runtime-ee3c85ff.mjs";
 import { UseSearchOptions, UseSearchState, useSearch } from "./react/headless.mjs";
 interface WidgetMessages {
   placeholder: string;

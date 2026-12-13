@@ -1,5 +1,5 @@
-import { n as Reader } from "../format-25361bb2.mjs";
-import { a as SearchResult } from "../runtime-4fdce966.mjs";
+import { n as Reader } from "../format-cfb89e40.mjs";
+import { a as SearchResult } from "../runtime-ee3c85ff.mjs";
 export interface UseSearchOptions {
   /** Artifact URL. Ignored when `reader` is given. */
   index?: string;

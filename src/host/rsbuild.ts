@@ -17,7 +17,7 @@ export function pluginFlatsearch(opts: PluginOptions = {}) {
     name: "flatsearch",
     setup(api: RsbuildApi) {
       api.onAfterBuild(() => {
-        report(emitIndex(api.context.distPath, opts), opts.silent);
+        report(emitIndex(api.context.distPath), opts.silent);
       });
     },
   };
