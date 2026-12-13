@@ -65,9 +65,8 @@ import { pluginFlatsearch } from "flatsearch/rsbuild";
 export default { plugins: [pluginFlatsearch()] };
 ```
 
-The only option is `silent`, which skips the stats line. The artifact is always
-`flatsearch.index`, always carries the page text, and is written next to your
-site.
+There are no options. The artifact is always `flatsearch.index`, always carries
+the page text, and is written next to your site.
 
 `astro dev` serves the index from your last `astro build`; it warns at startup
 when that file does not exist yet.
@@ -81,7 +80,7 @@ Jekyll, Eleventy, Next export, plain HTML:
 npx flatsearch --site public
 ```
 
-`--site` and `--silent`; the CLI and the adapters call the same code, so the
+`--site` is the only flag. The CLI and the adapters call the same code, so the
 artifact is identical.
 
 ### Indexed text

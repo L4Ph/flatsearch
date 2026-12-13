@@ -1,6 +1,6 @@
 {
   "name": "flatsearch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Static full-text search in 8 kB: one artifact, one request, no WASM",
   "keywords": [
     "astro",

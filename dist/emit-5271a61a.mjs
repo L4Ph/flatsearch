@@ -67,8 +67,7 @@ function emitIndex(outDir) {
 		ms: performance.now() - started
 	};
 }
-function report(result, silent) {
-	if (silent === true) return;
+function report(result) {
 	const kb = (result.bytes / 1024).toFixed(1);
 	console.log(`flatsearch: ${result.docs} pages, ${result.terms} terms -> ${result.file} (${kb} KB, ${result.ms.toFixed(0)} ms)`);
 }

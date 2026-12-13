@@ -22,13 +22,11 @@ Usage:
 
 Options:
   -s, --site <dir>    Directory of built HTML
-      --silent        Do not print stats
   -v, --version       Print the version
   -h, --help          Print this message`;
 
 interface Options {
   site: string;
-  silent?: boolean;
 }
 
 type Parsed = Options | "help" | "version";
@@ -54,7 +52,6 @@ function parse(argv: string[]): Parsed {
     if (arg === "--help" || arg === "-h") return "help";
     if (arg === "--version" || arg === "-v") return "version";
     if (arg === "--site" || arg === "-s") options.site = value();
-    else if (arg === "--silent") options.silent = true;
     else if (arg.startsWith("-")) fail(`unknown option ${arg}`);
     else positional.push(arg);
   }
@@ -96,7 +93,7 @@ function main(): void {
   }
 
   try {
-    report(emitIndex(dir), parsed.silent);
+    report(emitIndex(dir));
   } catch (cause) {
     fail(cause instanceof Error ? cause.message : String(cause));
   }

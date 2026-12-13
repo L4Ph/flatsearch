@@ -1,4 +1,3 @@
-import { t as PluginOptions } from "./emit-0cd15c8f.mjs";
 interface BuildDoneArgs {
   dir: URL;
 }
@@ -37,7 +36,7 @@ interface ServerSetupArgs {
  *   import { flatsearch } from 'flatsearch/astro';
  *   export default { integrations: [flatsearch()] };
  */
-export declare function flatsearch(opts?: PluginOptions): {
+export declare function flatsearch(): {
   name: string;
   hooks: {
     "astro:config:setup": ({ config }: ConfigSetupArgs) => void;

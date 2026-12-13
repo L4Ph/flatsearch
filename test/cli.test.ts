@@ -29,7 +29,7 @@ function run(args: string[]): { status: number | null; stderr: string } {
 
 test("cli: builds a searchable index for a directory", () => {
   const dir = site();
-  expect(run(["--site", dir, "--silent"]).status).toBe(0);
+  expect(run(["--site", dir]).status).toBe(0);
   const file = path.join(dir, "flatsearch.index");
   const reader = openIndex(fs.readFileSync(file));
   expect(reader.docCount).toBe(2);
@@ -39,7 +39,7 @@ test("cli: builds a searchable index for a directory", () => {
 
 test("cli: a positional directory works too", () => {
   const dir = site();
-  expect(run([dir, "--silent"]).status).toBe(0);
+  expect(run([dir]).status).toBe(0);
   expect(fs.existsSync(path.join(dir, "flatsearch.index"))).toBe(true);
 });
 

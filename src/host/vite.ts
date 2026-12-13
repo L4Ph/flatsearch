@@ -1,5 +1,5 @@
 import path from "node:path";
-import { emitIndex, report, type PluginOptions } from "./emit.ts";
+import { emitIndex, report } from "./emit.ts";
 
 interface ResolvedConfig {
   root: string;
@@ -15,7 +15,7 @@ interface ResolvedConfig {
  *   import { flatsearch } from 'flatsearch/vite';
  *   export default { plugins: [flatsearch()] };
  */
-export function flatsearch(opts: PluginOptions = {}) {
+export function flatsearch() {
   let outDir = "dist";
   return {
     name: "flatsearch",
@@ -26,12 +26,7 @@ export function flatsearch(opts: PluginOptions = {}) {
         : path.resolve(config.root, config.build.outDir);
     },
     closeBundle() {
-      try {
-        report(emitIndex(outDir), opts.silent);
-      } catch (err) {
-        if (opts.silent === true) return;
-        throw err;
-      }
+      report(emitIndex(outDir));
     },
   };
 }

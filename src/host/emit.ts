@@ -3,11 +3,6 @@ import path from "node:path";
 import { buildIndex } from "../core/build.ts";
 import { loadSite } from "./corpus.ts";
 
-export interface PluginOptions {
-  /** Log what was written. */
-  silent?: boolean;
-}
-
 /** The artifact name. Fixed: the client and every adapter agree on it. */
 export const INDEX_FILE = "flatsearch.index";
 
@@ -38,8 +33,7 @@ export function emitIndex(outDir: string): {
   };
 }
 
-export function report(result: ReturnType<typeof emitIndex>, silent?: boolean) {
-  if (silent === true) return;
+export function report(result: ReturnType<typeof emitIndex>) {
   const kb = (result.bytes / 1024).toFixed(1);
   console.log(
     `flatsearch: ${result.docs} pages, ${result.terms} terms -> ${result.file} (${kb} KB, ${result.ms.toFixed(0)} ms)`,

@@ -1,4 +1,3 @@
-import { t as PluginOptions } from "./emit-0cd15c8f.mjs";
 interface RsbuildApi {
   context: {
     distPath: string;
@@ -12,7 +11,7 @@ interface RsbuildApi {
  *   import { pluginFlatsearch } from 'flatsearch/rsbuild';
  *   export default { plugins: [pluginFlatsearch()] };
  */
-export declare function pluginFlatsearch(opts?: PluginOptions): {
+export declare function pluginFlatsearch(): {
   name: string;
   setup(api: RsbuildApi): void;
 };

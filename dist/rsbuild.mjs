@@ -7,12 +7,12 @@ import { n as emitIndex, r as report } from "./emit-5271a61a.mjs";
 *   import { pluginFlatsearch } from 'flatsearch/rsbuild';
 *   export default { plugins: [pluginFlatsearch()] };
 */
-function pluginFlatsearch(opts = {}) {
+function pluginFlatsearch() {
 	return {
 		name: "flatsearch",
 		setup(api) {
 			api.onAfterBuild(() => {
-				report(emitIndex(api.context.distPath), opts.silent);
+				report(emitIndex(api.context.distPath));
 			});
 		}
 	};

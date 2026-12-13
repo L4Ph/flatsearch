@@ -9,7 +9,7 @@ import { n as emitIndex, r as report } from "./emit-5271a61a.mjs";
 *   import { flatsearch } from 'flatsearch/vite';
 *   export default { plugins: [flatsearch()] };
 */
-function flatsearch(opts = {}) {
+function flatsearch() {
 	let outDir = "dist";
 	return {
 		name: "flatsearch",
@@ -18,12 +18,7 @@ function flatsearch(opts = {}) {
 			outDir = path.isAbsolute(config.build.outDir) ? config.build.outDir : path.resolve(config.root, config.build.outDir);
 		},
 		closeBundle() {
-			try {
-				report(emitIndex(outDir), opts.silent);
-			} catch (err) {
-				if (opts.silent === true) return;
-				throw err;
-			}
+			report(emitIndex(outDir));
 		}
 	};
 }

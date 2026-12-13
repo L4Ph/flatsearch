@@ -21,7 +21,7 @@ function site(): string {
 
 test("vite plugin writes the index after the bundle", () => {
   const root = site();
-  const plugin = vite({ silent: true });
+  const plugin = vite();
   plugin.configResolved({ root, build: { outDir: "dist" } });
   plugin.closeBundle();
   const out = path.join(root, "dist", "flatsearch.index");
@@ -30,7 +30,7 @@ test("vite plugin writes the index after the bundle", () => {
 
 test("astro integration writes the index from astro:build:done", () => {
   const root = site();
-  const integration = astro({ silent: true });
+  const integration = astro();
   integration.hooks["astro:build:done"]({
     dir: pathToFileURL(path.join(root, "dist") + path.sep),
   });
@@ -40,7 +40,7 @@ test("astro integration writes the index from astro:build:done", () => {
 test("rsbuild plugin writes the index after the build", () => {
   const root = site();
   const hooks: Array<() => void | Promise<void>> = [];
-  const plugin = rsbuild({ silent: true });
+  const plugin = rsbuild();
   plugin.setup({
     context: { distPath: path.join(root, "dist") },
     onAfterBuild: (fn) => {

@@ -17,7 +17,7 @@ import { n as emitIndex, r as report, t as INDEX_FILE } from "./emit-5271a61a.mj
 *   import { flatsearch } from 'flatsearch/astro';
 *   export default { integrations: [flatsearch()] };
 */
-function flatsearch(opts = {}) {
+function flatsearch() {
 	let outDir;
 	const buildFile = () => path.join(fileURLToPath(outDir ?? new URL("dist", import.meta.url)), INDEX_FILE);
 	return {
@@ -28,7 +28,7 @@ function flatsearch(opts = {}) {
 			},
 			"astro:build:done": ({ dir }) => {
 				outDir = dir;
-				report(emitIndex(fileURLToPath(dir)), opts.silent);
+				report(emitIndex(fileURLToPath(dir)));
 			},
 			"astro:server:setup": ({ server, logger }) => {
 				const file = buildFile();

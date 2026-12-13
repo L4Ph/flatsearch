@@ -1,4 +1,4 @@
-import { emitIndex, report, type PluginOptions } from "./emit.ts";
+import { emitIndex, report } from "./emit.ts";
 
 interface RsbuildApi {
   context: { distPath: string };
@@ -12,12 +12,12 @@ interface RsbuildApi {
  *   import { pluginFlatsearch } from 'flatsearch/rsbuild';
  *   export default { plugins: [pluginFlatsearch()] };
  */
-export function pluginFlatsearch(opts: PluginOptions = {}) {
+export function pluginFlatsearch() {
   return {
     name: "flatsearch",
     setup(api: RsbuildApi) {
       api.onAfterBuild(() => {
-        report(emitIndex(api.context.distPath), opts.silent);
+        report(emitIndex(api.context.distPath));
       });
     },
   };

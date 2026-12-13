@@ -1,4 +1,3 @@
-import { t as PluginOptions } from "./emit-0cd15c8f.mjs";
 interface ResolvedConfig {
   root: string;
   build: {
@@ -14,7 +13,7 @@ interface ResolvedConfig {
  *   import { flatsearch } from 'flatsearch/vite';
  *   export default { plugins: [flatsearch()] };
  */
-export declare function flatsearch(opts?: PluginOptions): {
+export declare function flatsearch(): {
   name: string;
   apply: "build";
   configResolved(config: ResolvedConfig): void;
