@@ -14,22 +14,27 @@ const ENTITIES: Record<string, string> = {
 };
 
 export function htmlToText(html: string): string {
-  return html
-    .replaceAll(/<script[\s\S]*?<\/script>/giu, " ")
-    .replaceAll(/<style[\s\S]*?<\/style>/giu, " ")
-    .replaceAll(/<nav[\s\S]*?<\/nav>/giu, " ")
-    .replaceAll(/<footer[\s\S]*?<\/footer>/giu, " ")
-    .replaceAll(/<[^>]+>/gu, " ")
-    .replaceAll(/&(#x?[0-9a-f]+|[a-z]+);/giu, (match, entity: string) => {
-      if (entity.startsWith("#")) {
-        const hex = entity[1] === "x" || entity[1] === "X";
-        const code = hex ? Number(`0x${entity.slice(2)}`) : Number(entity.slice(1));
-        return Number.isFinite(code) ? String.fromCodePoint(code) : match;
-      }
-      return ENTITIES[entity] ?? " ";
-    })
-    .replaceAll(/[\s\u3000]+/gu, " ")
-    .trim();
+  return (
+    html
+      // Anything the site marks as chrome. `data-pagefind-ignore` is accepted so a
+      // site can switch engines without editing its templates.
+      .replaceAll(
+        /<([a-z][a-z\d]*)\b[^>]*\bdata-(?:flatsearch|pagefind)-ignore\b[^>]*>[\s\S]*?<\/\1>/giu,
+        " ",
+      )
+      .replaceAll(/<(script|style|nav|aside|footer|form|template)[\s\S]*?<\/\1>/giu, " ")
+      .replaceAll(/<[^>]+>/gu, " ")
+      .replaceAll(/&(#x?[0-9a-f]+|[a-z]+);/giu, (match, entity: string) => {
+        if (entity.startsWith("#")) {
+          const hex = entity[1] === "x" || entity[1] === "X";
+          const code = hex ? Number(`0x${entity.slice(2)}`) : Number(entity.slice(1));
+          return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+        }
+        return ENTITIES[entity] ?? " ";
+      })
+      .replaceAll(/[\s\u3000]+/gu, " ")
+      .trim()
+  );
 }
 
 function walk(dir: string, out: string[] = []): string[] {
