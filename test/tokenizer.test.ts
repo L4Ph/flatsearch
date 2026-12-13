@@ -25,7 +25,7 @@ test("tokenizer: a browser that splits CJK differently still finds the term", ()
   const { reader } = buildAndOpen([
     { url: "/a/", title: "制作", lang: "ja", text: "制作の工程について説明します。" },
   ]);
-  const charTokenizer = { id: "char", tokenize: (text: string) => [...text] };
+  const charTokenizer = { id: "char", tokenize: (text: string) => text.split("") };
   const hits = createSearch(reader, charTokenizer).search("制作");
   expect(hits[0]?.url).toBe("/a/");
 });

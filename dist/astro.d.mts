@@ -7,19 +7,34 @@ interface ConfigSetupArgs {
     outDir: URL;
   };
 }
-interface ServerSetupArgs {
-  server: {
-    middlewares: {
-      use: (fn: (req: {
-        url?: string;
-      }, res: ServerResponse, next: () => void) => void) => void;
+interface DevServer {
+  middlewares: {
+    use: (fn: (req: {
+      url?: string;
+    }, res: {
+      statusCode: number;
+      setHeader: (name: string, value: string) => void;
+      end: (body?: string | Uint8Array) => void;
+    }, next: () => void) => void) => void;
+  };
+  watcher: {
+    on: (event: string, fn: (file: string) => void) => void;
+  };
+  httpServer?: {
+    once: (event: string, fn: () => void) => void;
+    listening?: boolean;
+  } | null;
+  resolvedUrls?: {
+    local: string[];
+  } | null;
+  config: {
+    server: {
+      port?: number;
     };
   };
 }
-interface ServerResponse {
-  statusCode: number;
-  setHeader: (name: string, value: string) => void;
-  end: (body?: string | Buffer) => void;
+interface ServerSetupArgs {
+  server: DevServer;
 }
 /**
  * Astro integration.
@@ -27,9 +42,10 @@ interface ServerResponse {
  * Production: `astro:build:done` hands you the final output directory, which is
  * more reliable than guessing at Vite's `closeBundle` ordering.
  *
- * Dev: there is no build to read, so the index from the last `astro build` is
- * served as-is. Search then works in `astro dev` without a second pipeline; the
- * data is as fresh as the last build.
+ * Dev: `astro dev` renders pages on request and never writes them, so there is
+ * no output to scan. The integration crawls its own dev server instead and
+ * caches the artifact, invalidating it whenever a file changes. The first
+ * search after a change pays for the crawl; the rest are instant.
  *
  *   // astro.config.mjs
  *   import { flatsearch } from 'flatsearch/astro';

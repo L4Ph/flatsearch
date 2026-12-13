@@ -50,19 +50,23 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/** Turn one rendered page into a document. Used for files and for crawled dev pages. */
+export function htmlToDoc(url: string, html: string): Doc {
+  const lang = /<html[^>]*lang="([a-z-]+)"/iu.exec(html)?.[1] ?? "und";
+  const title = htmlToText(/<title>([\s\S]*?)<\/title>/iu.exec(html)?.[1] ?? "");
+  const scope =
+    /<main[\s\S]*?<\/main>/iu.exec(html)?.[0] ??
+    /<article[\s\S]*?<\/article>/iu.exec(html)?.[0] ??
+    /<body[\s\S]*<\/body>/iu.exec(html)?.[0] ??
+    html;
+  return { url, lang, title, text: htmlToText(scope) };
+}
+
 /** Extract the searchable text of a built site. `<main>` is preferred over `<body>`. */
 export function loadSite(root: string): Doc[] {
   return walk(root)
     .toSorted()
     .map((file) => {
-      const html = fs.readFileSync(file, "utf8");
-      const lang = /<html[^>]*lang="([a-z-]+)"/iu.exec(html)?.[1] ?? "und";
-      const title = htmlToText(/<title>([\s\S]*?)<\/title>/iu.exec(html)?.[1] ?? "");
-      const scope =
-        /<main[\s\S]*?<\/main>/iu.exec(html)?.[0] ??
-        /<article[\s\S]*?<\/article>/iu.exec(html)?.[0] ??
-        /<body[\s\S]*<\/body>/iu.exec(html)?.[0] ??
-        html;
       const url =
         "/" +
         path
@@ -70,7 +74,7 @@ export function loadSite(root: string): Doc[] {
           .split(path.sep)
           .join("/")
           .replace(/index\.html$/u, "");
-      return { url, lang, title, text: htmlToText(scope) };
+      return htmlToDoc(url, fs.readFileSync(file, "utf8"));
     })
     .filter((d) => d.text.length > 0);
 }

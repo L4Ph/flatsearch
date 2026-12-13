@@ -30,19 +30,19 @@ function walk(dir, out = []) {
 	}
 	return out;
 }
+/** Turn one rendered page into a document. Used for files and for crawled dev pages. */
+function htmlToDoc(url, html) {
+	return {
+		url,
+		lang: /<html[^>]*lang="([a-z-]+)"/iu.exec(html)?.[1] ?? "und",
+		title: htmlToText(/<title>([\s\S]*?)<\/title>/iu.exec(html)?.[1] ?? ""),
+		text: htmlToText(/<main[\s\S]*?<\/main>/iu.exec(html)?.[0] ?? /<article[\s\S]*?<\/article>/iu.exec(html)?.[0] ?? /<body[\s\S]*<\/body>/iu.exec(html)?.[0] ?? html)
+	};
+}
 /** Extract the searchable text of a built site. `<main>` is preferred over `<body>`. */
 function loadSite(root) {
 	return walk(root).toSorted().map((file) => {
-		const html = fs.readFileSync(file, "utf8");
-		const lang = /<html[^>]*lang="([a-z-]+)"/iu.exec(html)?.[1] ?? "und";
-		const title = htmlToText(/<title>([\s\S]*?)<\/title>/iu.exec(html)?.[1] ?? "");
-		const scope = /<main[\s\S]*?<\/main>/iu.exec(html)?.[0] ?? /<article[\s\S]*?<\/article>/iu.exec(html)?.[0] ?? /<body[\s\S]*<\/body>/iu.exec(html)?.[0] ?? html;
-		return {
-			url: "/" + path.relative(root, file).split(path.sep).join("/").replace(/index\.html$/u, ""),
-			lang,
-			title,
-			text: htmlToText(scope)
-		};
+		return htmlToDoc("/" + path.relative(root, file).split(path.sep).join("/").replace(/index\.html$/u, ""), fs.readFileSync(file, "utf8"));
 	}).filter((d) => d.text.length > 0);
 }
 // src/host/emit.ts
@@ -72,6 +72,6 @@ function report(result, silent) {
 	const kb = (result.bytes / 1024).toFixed(1);
 	console.log(`flatsearch: ${result.docs} pages, ${result.terms} terms -> ${result.file} (${kb} KB, ${result.ms.toFixed(0)} ms)`);
 }
-export { report as n, emitIndex as t };
+export { report as n, htmlToDoc as r, emitIndex as t };
 
 //# sourceMappingURL=emit-5271a61a.mjs.map
