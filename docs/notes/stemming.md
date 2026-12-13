@@ -72,6 +72,59 @@ The industry is not uniform here, which matters for the recommendation:
 Both designs are defensible. Which one is right depends on where you can afford
 to be lossy.
 
+## Krovetz, implemented
+
+The paper is closed access (Unpaywall reports no open location for either the
+SIGIR 1993 or the 2000 AI journal version). The reference implementation is
+Lucene's `KStemmer.java`, a port of the CIIR/UMass original, and Lucene ships
+**12,130 word/stem pairs as golden test data** (`kstemTestData.zip`). That is
+what the port in `research/krovetz.ts` was validated against.
+
+|                                      |                            |
+| ------------------------------------ | -------------------------: |
+| agreement with Lucene's golden pairs | **12,130 / 12,130 (100%)** |
+| algorithm, minified + gzip           |                **2,202 B** |
+| dictionary, 27,994 words, brotli     |               **74,291 B** |
+| total                                |                 **~76 kB** |
+
+Reproduce:
+
+```sh
+node research/kstem-dict.ts    # fetch KStemData1..8 + golden pairs into research/.kstem
+node research/krovetz-bench.ts  # validate, then print the words below
+```
+
+Behaviour on the words that started this note:
+
+| word                                    | Krovetz       | Porter2          |
+| --------------------------------------- | ------------- | ---------------- |
+| refund / refunds / refunded / refunding | refund        | refund           |
+| university / universe / universal       | **unchanged** | univers          |
+| organization / organ                    | **unchanged** | organ            |
+| analysis / analyze                      | **unchanged** | analysi / analyz |
+| policy / police                         | unchanged     | polici / polic   |
+| child / children                        | unchanged     | child / children |
+
+So Krovetz does exactly what it was designed to do: it refuses to conflate
+words it is not sure about. It fixes the over-stemming half of Snowball's
+problem and gives up the (already small) recall half. Irregulars are still
+untouched.
+
+**The dictionary is the blocker, not the algorithm.** 2.2 kB is affordable;
+74 kB is nine times the entire runtime, and the list carries the UMass
+copyright notice (BSD-style, non-endorsement) on top of Apache-2.0 for the
+Lucene port. Shipping it would change the licence surface of the package.
+
+Alternatives that keep the algorithm and shrink the data:
+
+- **Bloom filter over the word list.** 10 bits/key for a 1% false-positive rate
+  is ~35 kB; false positives mean over-stemming, which is the error Krovetz
+  exists to avoid.
+- **Minimal perfect hash plus fingerprints.** ~8 bits/key is ~28 kB.
+- **Truncate the dictionary** to the words that matter for the site. This is
+  the only option that gets under 10 kB, and it makes the stemmer
+  corpus-specific, which is a different product.
+
 ## The part that decides it for this architecture
 
 flatsearch ships the page text and always runs a second pass over the top
