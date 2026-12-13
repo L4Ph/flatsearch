@@ -22,10 +22,8 @@ const hits = search.search("ticket refund");
 - **Morphology without a stemmer.** English plurals and inflections are reached
   by expanding the query over the index's own vocabulary, not by shipping a
   stemmer. Exact forms rank above related ones.
-- **You decide what is indexed.** `<main>` is preferred, `nav` / `aside` /
-  `footer` are dropped, and anything marked `data-flatsearch-ignore` is skipped.
-  `data-pagefind-ignore` works too, so switching engines does not mean editing
-  templates.
+- **You decide what is indexed.** `<main>` by default, chrome dropped, and
+  `data-flatsearch-ignore` for everything else.
 - **Headless by default.** `search()` returns plain objects. The React
   component is a separate, optional entry point.
 
@@ -71,6 +69,28 @@ export default { plugins: [pluginFlatsearch()] };
 
 Options: `outFile`, `text` (default true), `positions` (default false),
 `pregzip`, `silent`.
+
+### Indexed text
+
+`<main>` is used when present, otherwise `<article>`, otherwise `<body>`.
+`nav`, `aside`, `footer`, `script`, `style`, `form` and `template` are dropped.
+Mark anything else that should stay out:
+
+```html
+<main>
+  <article>
+    <h1>Getting started</h1>
+    <div data-flatsearch-ignore>
+      <time>Updated 2026-11-04</time>
+      <a href="/guide/getting-started.md">Markdown</a>
+    </div>
+    <p>Only this text is indexed.</p>
+  </article>
+</main>
+```
+
+`data-pagefind-ignore` is accepted as an alias, so a Pagefind site can switch
+without editing its templates.
 
 ### Queries
 
