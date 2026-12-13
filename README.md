@@ -6,8 +6,8 @@ one artifact, one request.
 ```ts
 import { loadIndex, createSearch } from "flatsearch";
 
-const search = createSearch(await loadIndex("/flatsearch.index"));
-const hits = search.search("ticket refund");
+const engine = createSearch(await loadIndex("/flatsearch.index"));
+const hits = engine.search("ticket refund");
 // [{ url, title, lang, score, excerpt: "…<mark>ticket</mark>…" }]
 ```
 
@@ -111,14 +111,17 @@ without editing its templates.
 
 ### Queries
 
-`search` is the instance from the top of this page:
-
 ```ts
-search.search("query");
-search.search("query", { limit: 10 }); // how many results (default 10)
-search.search('"exact phrase"'); // phrase query
-search.search("query", { proximity: true }); // reward terms that sit together
-search.search("query", { lang: "en" }); // <html lang>; "en" also matches "en-US"
+import { loadIndex, createSearch } from "flatsearch";
+
+// `engine` is whatever you name the object createSearch returns.
+const engine = createSearch(await loadIndex("/flatsearch.index"));
+
+engine.search("ticket refund"); // SearchResult[]
+engine.search("ticket refund", { limit: 5 }); // how many results (default 10)
+engine.search('"ticket refund"'); // phrase query
+engine.search("ticket refund", { proximity: true }); // reward terms that sit together
+engine.search("refund", { lang: "en" }); // <html lang>; "en" also matches "en-US"
 ```
 
 ### React
