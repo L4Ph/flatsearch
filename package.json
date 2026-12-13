@@ -1,8 +1,21 @@
 {
   "name": "flatsearch",
-  "version": "0.0.1",
-  "private": true,
-  "description": "Static full-text search with a build-time synthesized index",
+  "version": "0.1.0",
+  "description": "Static full-text search in 8 kB: one artifact, one request, no WASM",
+  "keywords": [
+    "astro",
+    "client-side",
+    "full-text",
+    "pagefind",
+    "search",
+    "search-index",
+    "static-site",
+    "vite"
+  ],
+  "homepage": "https://github.com/L4Ph/flatsearch#readme",
+  "bugs": {
+    "url": "https://github.com/L4Ph/flatsearch/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
