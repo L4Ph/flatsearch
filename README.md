@@ -19,6 +19,9 @@ const hits = search.search("ticket refund");
 - **It ships the page text, not positions.** Phrase checks, highlighting and
   proximity ranking are computed from the text, so there is nothing positional
   to store.
+- **Morphology without a stemmer.** English plurals and inflections are reached
+  by expanding the query over the index's own vocabulary, not by shipping a
+  stemmer. Exact forms rank above related ones.
 - **Headless by default.** `search()` returns plain objects. The React
   component is a separate, optional entry point.
 

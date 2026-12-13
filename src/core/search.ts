@@ -41,12 +41,24 @@ interface Context {
   tokensOf(doc: number): string[];
 }
 
-interface FirstPass {
-  scores: Float64Array;
-  df: Map<string, number>;
-  /** Document ids with a non-zero score, best first. */
-  candidates: number[];
+interface QueryTerm {
+  /** The token the user typed, already normalised. */
+  text: string;
+  /** Documents that contain the token itself. */
+  exact: number[];
+  /** Documents that only contain a related form. */
+  related: number[];
+  /** Related surface forms, used to weight them in the second pass. */
+  forms: Set<string>;
+  idf: number;
 }
+
+const PREFIX_MIN_LENGTH = 4;
+const PREFIX_MAX_TERMS = 64;
+/** How much a related form is worth next to the exact token. */
+const RELATED_WEIGHT = 0.25;
+
+const LATIN_WORD = /^[a-z0-9]+$/u;
 
 function makeTokenCache(reader: Reader, tokenizer: Tokenizer): (doc: number) => string[] {
   const cache = new Map<number, string[]>();
@@ -63,52 +75,133 @@ function makeTokenCache(reader: Reader, tokenizer: Tokenizer): (doc: number) => 
   };
 }
 
+/** Suffixes that can be stripped from a query token to recover a stem. */
+const STRIPPED: Array<[string, string]> = [
+  ["ies", "y"],
+  ["es", ""],
+  ["s", ""],
+  ["ing", ""],
+  ["ed", ""],
+  ["ly", ""],
+  ["est", ""],
+  ["er", ""],
+];
+
+/** Forms that a stem can take, used when expanding from a stripped root. */
+const INFLECTIONS = ["", "s", "es", "ed", "d", "ing", "ly", "er", "est"];
+
+const isTerm = (reader: Reader, term: string): boolean =>
+  reader.termsWithPrefix(term, 1)[0] === term;
+
+/**
+ * Stems obtained by stripping a suffix, kept only when the result is a real
+ * term in this index. Stripping "s" from "refunds" yields "refund", which is a
+ * term, so the whole refund family joins the query. Stripping "s" from "class"
+ * yields "clas", which is not, so "class" is left alone.
+ */
+function strippedRoots(reader: Reader, word: string): string[] {
+  const candidates = new Set<string>();
+  for (const [suffix, replacement] of STRIPPED) {
+    if (!word.endsWith(suffix)) continue;
+    const stem = word.slice(0, -suffix.length);
+    if (stem.length < 3) continue;
+    const base = stem + replacement;
+    candidates.add(base);
+    if (suffix === "ing" || suffix === "ed") candidates.add(`${base}e`);
+    const last = base.at(-1);
+    if (last !== undefined && last === base.at(-2)) candidates.add(base.slice(0, -1));
+  }
+  candidates.delete(word);
+  return [...candidates].filter((candidate) => isTerm(reader, candidate));
+}
+
+/**
+ * Related surface forms for one query token.
+ *
+ * Prefix expansion covers the forward direction ("refund" reaches "refunds",
+ * "refunding", "refundable"); stripped roots cover the reverse ("classes"
+ * reaches "class"). The exact token always outranks both in the second pass,
+ * which is what keeps "class" from losing to "classic".
+ */
+function relatedForms(reader: Reader, word: string): Set<string> {
+  const forms = new Set<string>();
+  if (!LATIN_WORD.test(word) || word.length < PREFIX_MIN_LENGTH) return forms;
+
+  for (const term of reader.termsWithPrefix(word, PREFIX_MAX_TERMS)) {
+    if (term !== word) forms.add(term);
+  }
+
+  for (const root of strippedRoots(reader, word)) {
+    for (const suffix of INFLECTIONS) {
+      const form = root + suffix;
+      if (form !== word && isTerm(reader, form)) forms.add(form);
+    }
+  }
+  return forms;
+}
+
+function collectTerms(ctx: Context, texts: string[]): QueryTerm[] {
+  const out: QueryTerm[] = [];
+  for (const text of texts) {
+    const exact = ctx.reader.postings(text) ?? [];
+    const forms = relatedForms(ctx.reader, text);
+    const seen = new Set<number>(exact);
+    const related: number[] = [];
+    for (const form of forms) {
+      for (const doc of ctx.reader.postings(form) ?? []) {
+        if (seen.has(doc)) continue;
+        seen.add(doc);
+        related.push(doc);
+      }
+    }
+    const df = exact.length > 0 ? exact.length : related.length;
+    const idf = Math.log(1 + (ctx.docCount - df + 0.5) / (df + 0.5));
+    out.push({ text, exact, related, forms, idf });
+  }
+  return out;
+}
+
 /**
  * Pass 1: document-level presence with idf weighting. No term frequencies are
  * stored in the artifact, so the first pass only ranks documents by which query
- * terms they contain.
+ * terms they contain; related forms count for less.
  */
-function firstPass(ctx: Context, terms: string[]): FirstPass {
+function firstPass(
+  ctx: Context,
+  queryTerms: QueryTerm[],
+): { scores: Float64Array; candidates: number[] } {
   const scores = new Float64Array(ctx.docCount);
-  const df = new Map<string, number>();
-  for (const term of terms) {
-    const ids = ctx.reader.postings(term);
-    if (!ids) continue;
-    df.set(term, ids.length);
-    const idf = Math.log(1 + (ctx.docCount - ids.length + 0.5) / (ids.length + 0.5));
-    for (const doc of ids) scores[doc] += idf;
+  for (const term of queryTerms) {
+    for (const doc of term.exact) scores[doc] += term.idf;
+    for (const doc of term.related) scores[doc] += term.idf * RELATED_WEIGHT;
   }
   const candidates: number[] = [];
   for (let doc = 0; doc < ctx.docCount; doc++) if (scores[doc] > 0) candidates.push(doc);
   candidates.sort((a, b) => scores[b] - scores[a]);
-  return { scores, df, candidates };
+  return { scores, candidates };
 }
 
-/** BM25 with real term frequencies, read back from the candidate's text. */
-function bm25(
-  ctx: Context,
-  doc: number,
-  terms: string[],
-  df: Map<string, number>,
-  tokens: string[],
-): number {
+/** BM25 with real term frequencies read back from the candidate's text. */
+function bm25(ctx: Context, queryTerms: QueryTerm[], tokens: string[]): number {
   const dl = tokens.length || 1;
   let score = 0;
-  for (const term of terms) {
-    let tf = 0;
-    for (const token of tokens) if (token === term) tf++;
+  for (const term of queryTerms) {
+    let tfExact = 0;
+    let tfRelated = 0;
+    for (const token of tokens) {
+      if (token === term.text) tfExact++;
+      else if (term.forms.has(token)) tfRelated++;
+    }
+    const tf = tfExact + RELATED_WEIGHT * tfRelated;
     if (tf === 0) continue;
-    const n = df.get(term) ?? ctx.docCount;
-    const idf = Math.log(1 + (ctx.docCount - n + 0.5) / (n + 0.5));
-    score += idf * ((tf * (K1 + 1)) / (tf + K1 * (1 - B + (B * dl) / ctx.avgLength)));
+    score += term.idf * ((tf * (K1 + 1)) / (tf + K1 * (1 - B + (B * dl) / ctx.avgLength)));
   }
   return score;
 }
 
 interface RerankInput {
-  terms: string[];
+  queryTerms: QueryTerm[];
   phrases: string[][];
-  df: Map<string, number>;
   pool: number[];
   proximity: boolean;
 }
@@ -116,13 +209,14 @@ interface RerankInput {
 /** Pass 2: re-score candidates with tf, drop documents that miss a phrase, and
  *  optionally boost documents where the query terms sit close together. */
 function rerank(ctx: Context, input: RerankInput): Candidate[] {
-  const { terms, phrases, df, pool, proximity } = input;
+  const { queryTerms, phrases, pool, proximity } = input;
+  const terms = queryTerms.map((term) => term.text);
   const out: Candidate[] = [];
   for (const doc of pool) {
     const tokens = ctx.tokensOf(doc);
     if (phrases.length > 0 && !phrases.every((phrase) => containsSequence(tokens, phrase)))
       continue;
-    let score = bm25(ctx, doc, terms, df, tokens);
+    let score = bm25(ctx, queryTerms, tokens);
     if (proximity && terms.length > 1) {
       const span = minSpan(tokens, terms);
       if (span !== null) score *= 1 + 2 / span;
@@ -156,13 +250,14 @@ function runQuery(ctx: Context, query: string, opts: SearchOptions): SearchResul
   const { terms, phrases } = parseQuery(query, ctx.tokenizer);
   if (terms.length === 0 && phrases.length === 0) return [];
 
-  const first = firstPass(ctx, terms);
+  const queryTerms = collectTerms(ctx, terms);
+  const first = firstPass(ctx, queryTerms);
   const hasText = (ctx.reader.flags & 1) !== 0;
   const poolSize = hasText ? Math.min(first.candidates.length, Math.max(limit * 4, depth)) : limit;
   const pool = first.candidates.slice(0, poolSize);
 
   const ranked = hasText
-    ? rerank(ctx, { terms, phrases, df: first.df, pool, proximity: opts.proximity === true })
+    ? rerank(ctx, { queryTerms, phrases, pool, proximity: opts.proximity === true })
     : pool.map((doc) => ({ doc, score: first.scores[doc] }));
 
   return ranked

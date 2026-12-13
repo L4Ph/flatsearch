@@ -50,6 +50,9 @@ export interface Reader {
   /** Mean token count across documents. */
   readonly avgLength: number;
   text(i: number): string;
+  /** Terms in the dictionary that start with `prefix`, in term order. */
+  termsWithPrefix(prefix: string, limit?: number): string[];
+  /** Same as termsWithPrefix, kept for autocomplete callers. */
   completions(prefix: string, limit?: number): string[];
 }
 
@@ -196,6 +199,14 @@ export function openIndex(bytes: Uint8Array): Reader {
 
   const hasText = (header.flags & Flag.hasText) !== 0;
 
+  const termsWithPrefix = (prefix: string, limit = 64): string[] => {
+    const trie = dict();
+    return trie
+      .prefix(prefix)
+      .slice(0, limit)
+      .map((id) => trie.keyOf(trie.nodeOfTerm(id)));
+  };
+
   return {
     docCount: header.docCount,
     termCount: header.termCount,
@@ -222,12 +233,9 @@ export function openIndex(bytes: Uint8Array): Reader {
       const table = postingOffsets();
       return decodePostings(section(Section.postings).subarray(table[id], table[id + 1]));
     },
+    termsWithPrefix,
     completions(prefix, limit = 20) {
-      const trie = dict();
-      return trie
-        .prefix(prefix)
-        .slice(0, limit)
-        .map((id) => trie.keyOf(trie.nodeOfTerm(id)));
+      return termsWithPrefix(prefix, limit);
     },
   };
 }

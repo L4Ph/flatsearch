@@ -150,6 +150,38 @@ Alternatives that keep the algorithm and shrink the data:
   the only option that gets under 10 kB, and it makes the stemmer
   corpus-specific, which is a different product.
 
+## What shipped
+
+No stemmer. Two zero-data mechanisms in `src/core/search.ts`:
+
+1. **Prefix expansion.** For a Latin token of four or more characters, every
+   dictionary term that starts with it joins the query as a _related_ form.
+   `refund` reaches `refunds`, `refunding`, `refundable`.
+2. **Stripped roots.** Common suffixes (`ies`, `es`, `s`, `ing`, `ed`, `ly`,
+   `er`, `est`) are stripped, and the result is kept only when it is a real
+   term in this index. `classes` reaches `class`; `class` does not reach
+   `clas`, because `clas` is not a term.
+
+Ranking keeps the exact form on top: related forms count at 0.25 in the first
+pass and 0.25 of a term frequency in the second, so a document containing
+`refund` outranks one containing only `refunding`, while both are reachable.
+
+|                                               |   before |                    after |
+| --------------------------------------------- | -------: | -----------------------: |
+| runtime, gzip                                 |  8,439 B |              **9,523 B** |
+| query latency (100 queries, copainter corpus) |  0.83 ms |              **0.93 ms** |
+| artifact size                                 | 311.8 KB | **311.8 KB** (unchanged) |
+
+The trade this makes against Snowball:
+
+- `refund` / `refunds` / `refunding` — same as Porter2.
+- `university` / `universe` / `universal` — **kept apart** (Porter2 collapses them).
+- `classes` / `class` — reached in both directions.
+- `class` also reaches `classic`, which Porter2 would not. Exact matches rank
+  first, so the cost is a tail result rather than a wrong top hit.
+- `child` / `children`, `person` / `people` — still not handled. No rule-based
+  approach handles them; only a table does.
+
 ## The part that decides it for this architecture
 
 flatsearch ships the page text and always runs a second pass over the top
