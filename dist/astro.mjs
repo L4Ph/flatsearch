@@ -35,7 +35,7 @@ function flatsearch() {
 				if (!fs.existsSync(file)) logger.warn(`flatsearch: no index at ${file}. Dev search stays empty until you run \`astro build\` once.`);
 				server.middlewares.use((req, res, next) => {
 					const url = (req.url ?? "").split("?")[0];
-					if (url !== "/flatsearch.index" && url !== "/flatsearch.index/") {
+					if (url !== `/flatsearch.index.json` && url !== `/flatsearch.index.json/`) {
 						next();
 						return;
 					}

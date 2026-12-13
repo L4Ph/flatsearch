@@ -6,7 +6,7 @@ import { n as loadIndex, r as createSearch } from "../runtime-a6656a7f.mjs";
 * you own the markup, this only owns "fetch the index once" and "run a query
 * when the string changes".
 *
-*   const { results, loading } = useSearch(query, { index: "/flatsearch.index" });
+*   const { results, loading } = useSearch(query, { index: "/flatsearch.index.json" });
 */
 function useSearch(query, opts = {}) {
 	const { index, reader: provided, limit = 10, lang } = opts;

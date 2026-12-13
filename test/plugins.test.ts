@@ -24,7 +24,7 @@ test("vite plugin writes the index after the bundle", () => {
   const plugin = vite();
   plugin.configResolved({ root, build: { outDir: "dist" } });
   plugin.closeBundle();
-  const out = path.join(root, "dist", "flatsearch.index");
+  const out = path.join(root, "dist", "flatsearch.index.json");
   assert.ok(existsSync(out), out);
 });
 
@@ -34,7 +34,7 @@ test("astro integration writes the index from astro:build:done", () => {
   integration.hooks["astro:build:done"]({
     dir: pathToFileURL(path.join(root, "dist") + path.sep),
   });
-  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index")));
+  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index.json")));
 });
 
 test("rsbuild plugin writes the index after the build", () => {
@@ -49,7 +49,7 @@ test("rsbuild plugin writes the index after the build", () => {
   });
   assert.equal(hooks.length, 1);
   void hooks[0]();
-  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index")));
+  assert.ok(existsSync(path.join(root, "dist", "flatsearch.index.json")));
 });
 
 import { buildIndex } from "../src/core/build.ts";

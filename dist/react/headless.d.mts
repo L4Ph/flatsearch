@@ -20,6 +20,6 @@ export interface UseSearchState {
  * you own the markup, this only owns "fetch the index once" and "run a query
  * when the string changes".
  *
- *   const { results, loading } = useSearch(query, { index: "/flatsearch.index" });
+ *   const { results, loading } = useSearch(query, { index: "/flatsearch.index.json" });
  */
 export declare function useSearch(query: string, opts?: UseSearchOptions): UseSearchState;

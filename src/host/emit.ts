@@ -4,7 +4,11 @@ import { buildIndex } from "../core/build.ts";
 import { loadSite } from "./corpus.ts";
 
 /** The artifact name. Fixed: the client and every adapter agree on it. */
-export const INDEX_FILE = "flatsearch.index";
+/**
+ * The artifact name. `.json` is deliberate: CDNs compress JSON by default and
+ * skip application/octet-stream, and the payload is binary either way.
+ */
+export const INDEX_FILE = "flatsearch.index.json";
 
 /**
  * Shared work for every bundler adapter: read the emitted HTML, build the
