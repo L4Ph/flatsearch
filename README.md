@@ -67,13 +67,10 @@ import { pluginFlatsearch } from "flatsearch/rsbuild";
 export default { plugins: [pluginFlatsearch()] };
 ```
 
-Options: `outFile`, `text` (default true), `pregzip`, `silent`,
-`devIndex: "dist" | "crawl"`.
+Options: `outFile`, `text` (default true), `pregzip`, `silent`.
 
-`devIndex` decides what `astro dev` serves. `"dist"` (default) serves the last
-`astro build`, the same trade Pagefind makes: instant, but as fresh as the last
-build. `"crawl"` indexes the running dev server instead, so search follows your
-edits; the first search after a change pays for a crawl of every page.
+`astro dev` serves the index from your last `astro build`; it warns at startup
+when that file does not exist yet.
 
 ### CLI
 

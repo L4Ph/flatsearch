@@ -72,6 +72,6 @@ function report(result, silent) {
 	const kb = (result.bytes / 1024).toFixed(1);
 	console.log(`flatsearch: ${result.docs} pages, ${result.terms} terms -> ${result.file} (${kb} KB, ${result.ms.toFixed(0)} ms)`);
 }
-export { report as n, htmlToDoc as r, emitIndex as t };
+export { report as n, emitIndex as t };
 
 //# sourceMappingURL=emit-5271a61a.mjs.map

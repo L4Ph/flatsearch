@@ -7,34 +7,18 @@ interface ConfigSetupArgs {
     outDir: URL;
   };
 }
-interface DevServer {
-  middlewares: {
-    use: (fn: (req: {
-      url?: string;
-    }, res: {
-      statusCode: number;
-      setHeader: (name: string, value: string) => void;
-      end: (body?: string | Uint8Array) => void;
-    }, next: () => void) => void) => void;
-  };
-  watcher: {
-    on: (event: string, fn: (file: string) => void) => void;
-  };
-  httpServer?: {
-    once: (event: string, fn: () => void) => void;
-    listening?: boolean;
-  } | null;
-  resolvedUrls?: {
-    local: string[];
-  } | null;
-  config: {
-    server: {
-      port?: number;
+interface ServerSetupArgs {
+  server: {
+    middlewares: {
+      use: (fn: (req: {
+        url?: string;
+      }, res: {
+        statusCode: number;
+        setHeader: (name: string, value: string) => void;
+        end: (body?: string | Uint8Array) => void;
+      }, next: () => void) => void) => void;
     };
   };
-}
-interface ServerSetupArgs {
-  server: DevServer;
   logger: {
     warn: (message: string) => void;
   };
@@ -42,13 +26,12 @@ interface ServerSetupArgs {
 /**
  * Astro integration.
  *
- * Production: `astro:build:done` hands you the final output directory, which is
- * more reliable than guessing at Vite's `closeBundle` ordering.
+ * Production: `astro:build:done` gives the final output directory, so the index
+ * is built from the emitted HTML.
  *
- * Dev: `astro dev` renders pages on request and never writes them, so there is
- * no output to scan. The integration crawls its own dev server instead and
- * caches the artifact, invalidating it whenever a file changes. The first
- * search after a change pays for the crawl; the rest are instant.
+ * Dev: `astro dev` renders on demand and writes no HTML, so there is nothing to
+ * index. It serves the artifact from the last build instead, and says so when
+ * that file is missing. Pagefind's integration makes the same trade.
  *
  *   // astro.config.mjs
  *   import { flatsearch } from 'flatsearch/astro';
