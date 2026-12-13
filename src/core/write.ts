@@ -23,7 +23,6 @@ export interface IndexData {
   postings: Uint8Array;
   postingLen: Uint8Array;
   flags: number;
-  positions?: Uint8Array;
 }
 
 function encodeMeta(docs: Doc[], lengths: number[]): Uint8Array {
@@ -63,7 +62,6 @@ export function writeIndex(data: IndexData): { bytes: Uint8Array; stats: Record<
     [Section.meta, encodeMeta(data.docs, data.lengths)],
   ];
   if (data.flags & Flag.hasText) sections.push([Section.text, encodeText(data.docs)]);
-  if (data.positions) sections.push([Section.positions, data.positions]);
 
   if (sections.length > MAX_SECTIONS)
     throw new Error(`flatsearch: at most ${MAX_SECTIONS} sections`);

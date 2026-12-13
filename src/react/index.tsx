@@ -22,6 +22,7 @@ export function SearchBox({
   index,
   reader,
   limit,
+  lang,
   placeholder,
   className,
   onSelect,
@@ -33,7 +34,7 @@ export function SearchBox({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const id = useId();
-  const { results, loading, error } = useSearch(query, { index, reader, limit });
+  const { results, loading, error } = useSearch(query, { index, reader, limit, lang });
 
   useEffect(() => {
     const node = rootRef.current;

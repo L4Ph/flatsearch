@@ -67,8 +67,7 @@ import { pluginFlatsearch } from "flatsearch/rsbuild";
 export default { plugins: [pluginFlatsearch()] };
 ```
 
-Options: `outFile`, `text` (default true), `positions` (default false),
-`pregzip`, `silent`.
+Options: `outFile`, `text` (default true), `pregzip`, `silent`.
 
 ### Indexed text
 
@@ -100,6 +99,7 @@ without editing its templates.
 search.search("query", { limit: 10 });
 search.search('"exact phrase"'); // phrase
 search.search("query", { proximity: true });
+search.search("query", { lang: "en" }); // <html lang>, "en" also matches "en-US"
 ```
 
 ### React

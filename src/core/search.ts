@@ -15,6 +15,11 @@ export interface SearchOptions {
   proximity?: boolean;
   /** How many candidates to re-rank with tf + proximity. */
   rerankDepth?: number;
+  /**
+   * Keep documents whose `<html lang>` matches. A bare language matches its
+   * regional variants ("en" also matches "en-US").
+   */
+  lang?: string | string[];
 }
 
 export interface Search {
@@ -161,6 +166,18 @@ function collectTerms(ctx: Context, texts: string[]): QueryTerm[] {
   return out;
 }
 
+function makeLangFilter(
+  ctx: Context,
+  lang: string | string[] | undefined,
+): ((doc: number) => boolean) | undefined {
+  if (lang === undefined) return undefined;
+  const wants = (Array.isArray(lang) ? lang : [lang]).map((value) => value.toLowerCase());
+  return (doc) => {
+    const value = ctx.reader.doc(doc).lang.toLowerCase();
+    return wants.some((want) => value === want || value.startsWith(`${want}-`));
+  };
+}
+
 /**
  * Pass 1: document-level presence with idf weighting. No term frequencies are
  * stored in the artifact, so the first pass only ranks documents by which query
@@ -169,6 +186,7 @@ function collectTerms(ctx: Context, texts: string[]): QueryTerm[] {
 function firstPass(
   ctx: Context,
   queryTerms: QueryTerm[],
+  keep?: (doc: number) => boolean,
 ): { scores: Float64Array; candidates: number[] } {
   const scores = new Float64Array(ctx.docCount);
   for (const term of queryTerms) {
@@ -176,7 +194,9 @@ function firstPass(
     for (const doc of term.related) scores[doc] += term.idf * RELATED_WEIGHT;
   }
   const candidates: number[] = [];
-  for (let doc = 0; doc < ctx.docCount; doc++) if (scores[doc] > 0) candidates.push(doc);
+  for (let doc = 0; doc < ctx.docCount; doc++) {
+    if (scores[doc] > 0 && (keep === undefined || keep(doc))) candidates.push(doc);
+  }
   candidates.sort((a, b) => scores[b] - scores[a]);
   return { scores, candidates };
 }
@@ -251,7 +271,7 @@ function runQuery(ctx: Context, query: string, opts: SearchOptions): SearchResul
   if (terms.length === 0 && phrases.length === 0) return [];
 
   const queryTerms = collectTerms(ctx, terms);
-  const first = firstPass(ctx, queryTerms);
+  const first = firstPass(ctx, queryTerms, makeLangFilter(ctx, opts.lang));
   const hasText = (ctx.reader.flags & 1) !== 0;
   const poolSize = hasText ? Math.min(first.candidates.length, Math.max(limit * 4, depth)) : limit;
   const pool = first.candidates.slice(0, poolSize);

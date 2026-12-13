@@ -8,8 +8,6 @@ import type { Doc } from "./doc.ts";
 export interface BuildOptions {
   /** Ship the document text inside the artifact. Default true. */
   text?: boolean;
-  /** Ship exact positions (only useful when text is not shipped). */
-  positions?: boolean;
   tokenizer?: Tokenizer;
 }
 
@@ -24,14 +22,19 @@ export interface BuildResult {
 /**
  * Build the artifact.
  *
- * No positions by default: with the text on the client they cost 38 KB and buy
- * nothing measurable (RESULTS.md sections 8-10).
+ * Positions are never stored: the text ships instead, which is 38 KB cheaper
+ * and lets the second pass compute proximity from the text itself
+ * (docs/RESULTS.md sections 4-5).
  */
 export function buildIndex(docs: Doc[], opts: BuildOptions = {}): BuildResult {
+  if ("positions" in opts) {
+    throw new Error(
+      "flatsearch: positions are not stored; the page text is shipped instead and proximity is computed from it",
+    );
+  }
   const started = performance.now();
   const tokenizer = opts.tokenizer ?? icuTokenizer({ dropParticles: true });
   const withText = opts.text ?? true;
-  const withPositions = opts.positions ?? false;
 
   const P = buildPostings(docs, tokenizer);
   const terms = P.terms.map((t) => t.term);
@@ -54,7 +57,6 @@ export function buildIndex(docs: Doc[], opts: BuildOptions = {}): BuildResult {
 
   let flags = 0;
   if (withText) flags |= Flag.hasText;
-  if (withPositions) flags |= Flag.hasPositions;
 
   const { bytes, stats } = writeIndex({
     docs,

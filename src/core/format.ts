@@ -27,6 +27,7 @@ export const Section = {
   postingLen: 2,
   meta: 3,
   text: 4,
+  /** Reserved. flatsearch ships text instead of positions, so this stays empty. */
   positions: 5,
 } as const;
 

@@ -7,6 +7,8 @@ export interface UseSearchOptions {
   /** A preloaded reader. Memoise it, or pass `index` instead. */
   reader?: Reader;
   limit?: number;
+  /** Keep only documents with this `<html lang>`; arrays are ORed. */
+  lang?: string | string[];
 }
 
 export interface UseSearchState {
@@ -24,7 +26,7 @@ export interface UseSearchState {
  *   const { results, loading } = useSearch(query, { index: "/flatsearch.index" });
  */
 export function useSearch(query: string, opts: UseSearchOptions = {}): UseSearchState {
-  const { index, reader: provided, limit = 10 } = opts;
+  const { index, reader: provided, limit = 10, lang } = opts;
   const [reader, setReader] = useState<Reader | null>(provided ?? null);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [error, setError] = useState<Error | null>(null);
@@ -50,10 +52,17 @@ export function useSearch(query: string, opts: UseSearchOptions = {}): UseSearch
 
   const search = useMemo(() => (reader === null ? null : createSearch(reader)), [reader]);
 
+  // Arrays change identity on every render, so depend on a stable key.
+  const langKey = Array.isArray(lang) ? lang.join(",") : (lang ?? "");
   useEffect(() => {
     const trimmed = query.trim();
-    setResults(search === null || trimmed === "" ? [] : search.search(trimmed, { limit }));
-  }, [search, query, limit]);
+    const wanted = langKey === "" ? undefined : langKey.split(",");
+    setResults(
+      search === null || trimmed === ""
+        ? []
+        : search.search(trimmed, { limit, ...(wanted === undefined ? {} : { lang: wanted }) }),
+    );
+  }, [search, query, limit, langKey]);
 
   return {
     results,
