@@ -22,6 +22,10 @@ const hits = search.search("ticket refund");
 - **Morphology without a stemmer.** English plurals and inflections are reached
   by expanding the query over the index's own vocabulary, not by shipping a
   stemmer. Exact forms rank above related ones.
+- **You decide what is indexed.** `<main>` is preferred, `nav` / `aside` /
+  `footer` are dropped, and anything marked `data-flatsearch-ignore` is skipped.
+  `data-pagefind-ignore` works too, so switching engines does not mean editing
+  templates.
 - **Headless by default.** `search()` returns plain objects. The React
   component is a separate, optional entry point.
 
@@ -68,14 +72,11 @@ export default { plugins: [pluginFlatsearch()] };
 Options: `outFile`, `text` (default true), `positions` (default false),
 `pregzip`, `silent`.
 
-### Client
+### Queries
+
+`search` is the instance from the top of this page:
 
 ```ts
-import { loadIndex, createSearch } from "flatsearch";
-
-const reader = await loadIndex("/flatsearch.index");
-const search = createSearch(reader);
-
 search.search("query", { limit: 10 });
 search.search('"exact phrase"'); // phrase
 search.search("query", { proximity: true });
