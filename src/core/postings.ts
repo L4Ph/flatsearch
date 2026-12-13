@@ -51,7 +51,12 @@ export function icuTokenizer(opts: { dropParticles?: boolean } = {}): Tokenizer 
       for (const s of seg.segment(text)) {
         if (s.isWordLike !== true) continue;
         if (opts.dropParticles === true && IGNORED.has(s.segment)) continue;
-        out.push(s.segment.normalize("NFKC").toLowerCase());
+        const token = s.segment.normalize("NFKC").toLowerCase();
+        // A lone kana is grammar, not content: "制作す" must search for 制作,
+        // not let す (which appears in almost every Japanese sentence) decide
+        // the ranking. A lone kanji stays, because 絵 or 線 are real queries.
+        if (token.length === 1 && /[\u3040-\u30FF]/u.test(token)) continue;
+        out.push(token);
       }
       return out;
     },

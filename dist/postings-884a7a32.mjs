@@ -488,7 +488,9 @@ function icuTokenizer(opts = {}) {
 			for (const s of seg.segment(text)) {
 				if (s.isWordLike !== true) continue;
 				if (opts.dropParticles === true && IGNORED.has(s.segment)) continue;
-				out.push(s.segment.normalize("NFKC").toLowerCase());
+				const token = s.segment.normalize("NFKC").toLowerCase();
+				if (token.length === 1 && /[\u3040-\u30FF]/u.test(token)) continue;
+				out.push(token);
 			}
 			return out;
 		}
