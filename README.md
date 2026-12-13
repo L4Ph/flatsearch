@@ -114,10 +114,11 @@ without editing its templates.
 `search` is the instance from the top of this page:
 
 ```ts
-search.search("query", { limit: 10 });
-search.search('"exact phrase"'); // phrase
-search.search("query", { proximity: true });
-search.search("query", { lang: "en" }); // <html lang>, "en" also matches "en-US"
+search.search("query");
+search.search("query", { limit: 10 }); // how many results (default 10)
+search.search('"exact phrase"'); // phrase query
+search.search("query", { proximity: true }); // reward terms that sit together
+search.search("query", { lang: "en" }); // <html lang>; "en" also matches "en-US"
 ```
 
 ### React
