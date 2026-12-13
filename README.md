@@ -41,10 +41,8 @@ Same site, same `<main>` extraction, 149 pages, 4 languages:
 
 ## Install
 
-Not on npm yet. Install from the repository until it is published:
-
 ```sh
-npm install github:L4Ph/flatsearch
+npm install flatsearch
 ```
 
 ## Usage
@@ -78,9 +76,6 @@ For generators that cannot run JavaScript at the end of their build — Hugo,
 Jekyll, Eleventy, Next export, plain HTML:
 
 ```sh
-# before the package is on npm
-npx github:L4Ph/flatsearch --site public
-# after
 npx flatsearch --site public
 ```
 
