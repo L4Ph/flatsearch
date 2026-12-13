@@ -413,7 +413,7 @@ function makeExcerpt(text, all) {
 	if (needles.length === 0) return slice;
 	const pattern = new RegExp(`(${needles.map((needle) => escapeRegExp(needle)).join("|")})`, "giu");
 	const marked = slice.replaceAll(pattern, "<mark>$1</mark>");
-	return `${from > 0 ? "…" : ""}${marked}${to < text.length ? "…" : ""}`;
+	return `${from > 0 ? "..." : ""}${marked}${to < text.length ? "..." : ""}`;
 }
 // src/runtime.ts
 const isGzip = (bytes) => bytes.length > 2 && bytes[0] === 31 && bytes[1] === 139;

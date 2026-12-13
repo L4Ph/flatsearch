@@ -8,7 +8,7 @@ import { loadIndex, createSearch } from "flatsearch";
 
 const engine = createSearch(await loadIndex("/flatsearch.index"));
 const hits = engine.search("ticket refund");
-// [{ url, title, lang, score, excerpt: "…<mark>ticket</mark>…" }]
+// [{ url, title, lang, score, excerpt: "...<mark>ticket</mark>..." }]
 ```
 
 ## What it is
@@ -33,13 +33,13 @@ const hits = engine.search("ticket refund");
 
 Same site, same `<main>` extraction, 149 pages, 4 languages:
 
-|                  |                          Pagefind 1.6 |      flatsearch |
-| ---------------- | ------------------------------------: | --------------: |
-| Transfer         |                                474 KB |       **80 KB** |
-| Round trips      | 4 (entry → wasm → chunks → fragments) |           **1** |
-| Runtime          |                 WASM 55 KB + JS 12 KB | **8.4 kB gzip** |
-| Build            |                 13.5 MB native binary |       Node only |
-| Stored positions |                              required |            none |
+|                  |                       Pagefind 1.6 |      flatsearch |
+| ---------------- | ---------------------------------: | --------------: |
+| Transfer         |                             474 KB |       **80 KB** |
+| Round trips      | 4 (entry, wasm, chunks, fragments) |           **1** |
+| Runtime          |              WASM 55 KB + JS 12 KB | **8.4 kB gzip** |
+| Build            |              13.5 MB native binary |       Node only |
+| Stored positions |                           required |            none |
 
 ## Install
 
@@ -99,8 +99,8 @@ when that file does not exist yet.
 
 ### CLI
 
-For generators that cannot run JavaScript at the end of their build — Hugo,
-Jekyll, Eleventy, Next export, plain HTML:
+For generators that cannot run JavaScript at the end of their build: Hugo,
+Jekyll, Eleventy, Next export, plain HTML.
 
 ```sh
 npx flatsearch --site public

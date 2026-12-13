@@ -4,7 +4,7 @@ import path from "node:path";
 import { n as emitIndex, r as report } from "./emit-5271a61a.mjs";
 // src/cli.ts
 /**
-* flatsearch — build a search index for a directory of static HTML.
+* flatsearch, build a search index for a directory of static HTML.
 *
 *   flatsearch --site public
 *   flatsearch public --pregzip
@@ -14,7 +14,7 @@ import { n as emitIndex, r as report } from "./emit-5271a61a.mjs";
 * Astro and Rsbuild adapters call the same emitIndex, so the output is the
 * same either way.
 */
-const USAGE = `flatsearch — static full-text search index builder
+const USAGE = `flatsearch, static full-text search index builder
 
 Usage:
   flatsearch --site <dir> [options]

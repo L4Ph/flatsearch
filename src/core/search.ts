@@ -530,5 +530,5 @@ function makeExcerpt(text: string, all: string[]): string {
   if (needles.length === 0) return slice;
   const pattern = new RegExp(`(${needles.map((needle) => escapeRegExp(needle)).join("|")})`, "giu");
   const marked = slice.replaceAll(pattern, "<mark>$1</mark>");
-  return `${from > 0 ? "…" : ""}${marked}${to < text.length ? "…" : ""}`;
+  return `${from > 0 ? "..." : ""}${marked}${to < text.length ? "..." : ""}`;
 }

@@ -6,7 +6,7 @@ import { writeVarint } from "./varint.ts";
 /**
  * Path-decomposed trie (PDT) over a sorted term set.
  *
- * Each node stores a *path* — a run of characters with no branching — instead
+ * Each node stores a *path*, a run of characters with no branching, instead
  * of a single character. That shares prefixes and, through the shared suffix of
  * paths, part of the vocabulary that front-coding cannot share.
  *

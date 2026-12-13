@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * flatsearch — build a search index for a directory of static HTML.
+ * flatsearch, build a search index for a directory of static HTML.
  *
  *   flatsearch --site public
  *   flatsearch public --pregzip
@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { emitIndex, report } from "./host/emit.ts";
 
-const USAGE = `flatsearch — static full-text search index builder
+const USAGE = `flatsearch, static full-text search index builder
 
 Usage:
   flatsearch --site <dir> [options]

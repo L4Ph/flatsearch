@@ -8,7 +8,7 @@ decisions they forced. Each section ends with what we did about it.
 
 |             |                                                                     |
 | ----------- | ------------------------------------------------------------------- |
-| Corpus      | `copainter/docs-site/dist` — 149 pages, 4 languages (ja/en/zh/ko)   |
+| Corpus      | `copainter/docs-site/dist`, 149 pages, 4 languages (ja/en/zh/ko)    |
 | Text        | 248 KB UTF-8, 36,719 tokens, 4,917 distinct terms                   |
 | Extraction  | `<main>` if present, else `<article>`, else `<body>`; tags stripped |
 | Tokenizer   | `Intl.Segmenter("ja")`, NFKC, lowercase, particles dropped          |
@@ -20,10 +20,10 @@ Reproduce with `vp run bench` and the scripts under `research/`.
 
 | Question                               | Answer                                       | Evidence |
 | -------------------------------------- | -------------------------------------------- | -------- |
-| Encode each term differently?          | **No** — one encoding for the whole index    | §1       |
+| Encode each term differently?          | **No**, one encoding for the whole index     | §1       |
 | Front-coding, trie or DAWG for terms?  | **Path-decomposed trie**                     | §2       |
-| Store term frequencies?                | **No** — recompute from the text             | §3       |
-| Store positions?                       | **No** — verify in the text                  | §4, §5   |
+| Store term frequencies?                | **No**, recompute from the text              | §3       |
+| Store positions?                       | **No**, verify in the text                   | §4, §5   |
 | If positions are unavoidable?          | **Enumerative coding**, not Rice, not blocks | §3, §4   |
 | Per-section or whole-file compression? | **Whole file**, at the transport             | §6       |
 
@@ -53,7 +53,7 @@ whole index. Heterogeneity is the thing compression cannot tolerate.
 
 | Structure                     | States/nodes | Label bytes |    raw |     brotli |
 | ----------------------------- | -----------: | ----------: | -----: | ---------: |
-| Front-coded strings           |            — |      31,027 | 31,027 |     13,872 |
+| Front-coded strings           |          n/a |      31,027 | 31,027 |     13,872 |
 | Path-decomposed trie          |        5,638 |      21,193 | 28,948 | **13,351** |
 | Minimal DAWG, path-compressed |        1,372 |      20,308 | 32,983 |     15,493 |
 
@@ -79,7 +79,7 @@ the same 36,719 occurrences.
 | Rice, fixed first position     |     35,289 |     35,293 |             7.7 |
 | Rice, first position modelled  |     34,744 |     34,779 |             7.6 |
 | **Enumerative + range coder**  | **33,604** | **33,608** |         **7.3** |
-| Combinatorial bound            |          — |     33,600 |             7.3 |
+| Combinatorial bound            |        n/a |     33,600 |             7.3 |
 
 Two findings:
 
@@ -88,9 +88,9 @@ Two findings:
    bits per group; it was 61% of all position bytes (22,131 of 35,919).
 2. **Fixed-width interp cannot reach the bound.** Rounding each element
    to whole bits costs about 1.3 bits per element, which is exactly the
-   gap. Enumerative coding — walk the document's slots and
+   gap. Enumerative coding, walk the document's slots and
    arithmetic-code "does this slot hold the next occurrence?" with
-   P = remaining points / remaining slots — telescopes to
+   P = remaining points / remaining slots, telescopes to
    `log2 C(L,k)` with no rounding.
 
 **Decision:** if positions are stored, use the range coder. It reaches
@@ -208,7 +208,7 @@ Recorded so it is not retried:
 
 - Per-term encoding synthesis (§1)
 - DAWG / minimal DFA (§2)
-- Bit-packing postings — brotli already does the same work
+- Bit-packing postings, brotli already does the same work
 - Term reordering by posting signature: 27% on doc-IDs, but the
   permutation costs `log2(V!) ≈ 6.6 KB` and the saving was 4.2 KB
 - Document reordering by Jaccard similarity: 0.9%

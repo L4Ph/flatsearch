@@ -50,7 +50,7 @@ export function encodePositions(groups: PositionGroups[]): {
     writeVarint(counts, k);
     if (k === 0) continue;
     // The first occurrence is the minimum of k uniform points, so it is skewed
-    // toward 0 with mean L/(k+1) — the same shape (and parameter) as a gap.
+    // toward 0 with mean L/(k+1), the same shape (and parameter) as a gap.
     // Fixed width would waste log2(k+1) bits per group.
     const b = riceParam(g.length, k);
     writeRice(w, g.positions[0] - 1, b);

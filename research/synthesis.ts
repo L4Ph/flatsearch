@@ -215,7 +215,7 @@ function docIdBench(P: Postings) {
     { name: "  + grouped order", r: assemble(g, "grouped") },
   );
 
-  table(`doc-ID stream — ${P.docs.length} docs, ${P.terms.length} terms`, rows);
+  table(`doc-ID stream, ${P.docs.length} docs, ${P.terms.length} terms`, rows);
 }
 
 // --------------------------------------------------------------- position stream
@@ -349,7 +349,7 @@ function positionsBench(P: Postings) {
     rows.push({ name: `columnar vint order=${o}`, r: assemble(colVint, o) });
   }
 
-  table(`position stream — ${P.occurrences} occurrences`, rows);
+  table(`position stream, ${P.occurrences} occurrences`, rows);
 }
 
 function pushBytes(out: number[], bytes: Uint8Array) {

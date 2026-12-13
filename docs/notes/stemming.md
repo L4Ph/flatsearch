@@ -48,16 +48,16 @@ doi:10.1108/00330330610681295).
 
 ## The alternatives
 
-| Approach                              |                                                                               Runtime cost | What it buys                                                                                      | Primary source                                                                                                                                                  |
-| ------------------------------------- | -----------------------------------------------------------------------------------------: | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Porter / Porter2 (Snowball)           |                                                                                 0.8–1.9 kB | recall on regular suffixes; over- and under-stems                                                 | measured above; Willett 2006                                                                                                                                    |
-| Krovetz                               | no JS package on npm (checked: `krovetz`, `krovetz-stemmer`); rule set plus exception list | **precision**: deliberately conservative, avoids the `univers` collapse                           | Krovetz, _Viewing morphology as an inference process_, SIGIR 1993, doi:10.1145/160688.160718                                                                    |
-| Lancaster / Paice-Husk                |                                                                           1.2 kB, measured | more aggressive than Porter: conflates `analysis`/`analyze` (good) and `organization`→`org` (bad) | measured above                                                                                                                                                  |
-| Light / s-stemming                    |                                                                                         ~0 | plural `s`/`es` only; high precision, low recall                                                  | Harman, _How effective is suffixing?_, JASIS 42(1), 1991, doi:10.1002/(SICI)1097-4571(199101)42:1<7::AID-ASI2>3.0.CO;2-P                                        |
-| Query-time prefix matching            |                                                                                      **0** | any morphological variant that shares a prefix                                                    | Typesense: `prefix` defaults to `true`, "necessary for building autocomplete and instant search interfaces" (<https://typesense.org/docs/latest/api/search.md>) |
-| Character n-grams                     |                                                                      0, but index explodes | language independent                                                                              | McNamee & Mayfield, _Character N-Gram Tokenization for European Language Text Retrieval_, Information Retrieval 7, 2004, doi:10.1023/B:INRT.0000009441.78971.be |
-| Unsupervised segmentation (Morfessor) |                                                                            build-time only | corpus-specific morphemes, no rules                                                               | Creutz & Lagus, _Unsupervised discovery of morphemes_, ACL 2002 workshop, doi:10.3115/1118647.1118650                                                           |
-| Do nothing                            |                                                                                          0 | BM25 already handles some co-occurrence                                                           | —                                                                                                                                                               |
+| Approach                              |                                                                               Runtime cost | What it buys                                                                                         | Primary source                                                                                                                                                  |
+| ------------------------------------- | -----------------------------------------------------------------------------------------: | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Porter / Porter2 (Snowball)           |                                                                              0.8 to 1.9 kB | recall on regular suffixes; over- and under-stems                                                    | measured above; Willett 2006                                                                                                                                    |
+| Krovetz                               | no JS package on npm (checked: `krovetz`, `krovetz-stemmer`); rule set plus exception list | **precision**: deliberately conservative, avoids the `univers` collapse                              | Krovetz, _Viewing morphology as an inference process_, SIGIR 1993, doi:10.1145/160688.160718                                                                    |
+| Lancaster / Paice-Husk                |                                                                           1.2 kB, measured | more aggressive than Porter: conflates `analysis`/`analyze` (good) and `organization` to `org` (bad) | measured above                                                                                                                                                  |
+| Light / s-stemming                    |                                                                                         ~0 | plural `s`/`es` only; high precision, low recall                                                     | Harman, _How effective is suffixing?_, JASIS 42(1), 1991, doi:10.1002/(SICI)1097-4571(199101)42:1<7::AID-ASI2>3.0.CO;2-P                                        |
+| Query-time prefix matching            |                                                                                      **0** | any morphological variant that shares a prefix                                                       | Typesense: `prefix` defaults to `true`, "necessary for building autocomplete and instant search interfaces" (<https://typesense.org/docs/latest/api/search.md>) |
+| Character n-grams                     |                                                                      0, but index explodes | language independent                                                                                 | McNamee & Mayfield, _Character N-Gram Tokenization for European Language Text Retrieval_, Information Retrieval 7, 2004, doi:10.1023/B:INRT.0000009441.78971.be |
+| Unsupervised segmentation (Morfessor) |                                                                            build-time only | corpus-specific morphemes, no rules                                                                  | Creutz & Lagus, _Unsupervised discovery of morphemes_, ACL 2002 workshop, doi:10.3115/1118647.1118650                                                           |
+| Do nothing                            |                                                                                          0 | BM25 already handles some co-occurrence                                                              | n/a                                                                                                                                                             |
 
 The industry is not uniform here, which matters for the recommendation:
 
@@ -118,13 +118,13 @@ English pages of the copainter site (37 pages, 1,138 terms):
 
 | Variant                                      | words changed | agreement with full KStem | precision of the changes |
 | -------------------------------------------- | ------------: | ------------------------: | -----------------------: |
-| gated, Krovetz's "already known" shortcut on | **0 / 1,138** |                     73.0% |                        — |
+| gated, Krovetz's "already known" shortcut on | **0 / 1,138** |                     73.0% |                      n/a |
 | gated, shortcut off                          |           402 |                     85.4% |                **64.4%** |
 
 Both fail, for the same reason stated differently:
 
-- With the shortcut on, **every input is a known word** — the corpus
-  vocabulary contains the inflected forms themselves — so the stemmer never
+- With the shortcut on, **every input is a known word**, the corpus
+  vocabulary contains the inflected forms themselves, so the stemmer never
   fires. This is not a bug in the port; it is what the shortcut is for.
 - With the shortcut off, the rules run, but 36% of the changes disagree with
   real KStem. The corpus contains words that merely look like stems:
@@ -174,12 +174,12 @@ pass and 0.25 of a term frequency in the second, so a document containing
 
 The trade this makes against Snowball:
 
-- `refund` / `refunds` / `refunding` — same as Porter2.
-- `university` / `universe` / `universal` — **kept apart** (Porter2 collapses them).
-- `classes` / `class` — reached in both directions.
+- `refund` / `refunds` / `refunding`, same as Porter2.
+- `university` / `universe` / `universal`, **kept apart** (Porter2 collapses them).
+- `classes` / `class`, reached in both directions.
 - `class` also reaches `classic`, which Porter2 would not. Exact matches rank
   first, so the cost is a tail result rather than a wrong top hit.
-- `child` / `children`, `person` / `people` — still not handled. No rule-based
+- `child` / `children`, `person` / `people`, still not handled. No rule-based
   approach handles them; only a table does.
 
 ## The part that decides it for this architecture
@@ -188,9 +188,9 @@ flatsearch ships the page text and always runs a second pass over the top
 candidates to recompute term frequencies and proximity. That gives two separate
 stages:
 
-1. **Candidate generation** — needs recall. It is allowed to be generous and
+1. **Candidate generation**, needs recall. It is allowed to be generous and
    approximate, because a wrong candidate only costs CPU.
-2. **Ranking** — needs precision, and it already has the exact surface text of
+2. **Ranking**, needs precision, and it already has the exact surface text of
    every candidate.
 
 If stemming lives in the index, both stages inherit the stemmer's errors: a
@@ -221,11 +221,11 @@ them. We do not have to.
 
 What not to do:
 
-- Character n-grams as a general strategy — index size grows several-fold and
+- Character n-grams as a general strategy, index size grows several-fold and
   Latin scripts do not need it.
-- Lancaster — 1.2 kB, and it trades one error for another: it fixes
+- Lancaster, 1.2 kB, and it trades one error for another: it fixes
   `analysis`/`analyze` but collapses `organization` and `organ` to `org`.
-- Lemmatization — needs a POS tagger and a lexicon; out of budget by an order of
+- Lemmatization, needs a POS tagger and a lexicon; out of budget by an order of
   magnitude.
 
 ## Reproduction
