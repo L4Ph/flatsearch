@@ -6,7 +6,7 @@ one artifact, one request.
 ```ts
 import { loadIndex, createSearch } from "flatsearch";
 
-const engine = createSearch(await loadIndex("/flatsearch.index.json"));
+const engine = createSearch(await loadIndex("/flatsearch.index"));
 const hits = engine.search("ticket refund");
 // [{ url, title, lang, score, excerpt: "…<mark>ticket</mark>…" }]
 ```
@@ -14,7 +14,7 @@ const hits = engine.search("ticket refund");
 ## What it is
 
 - **Build-time index, runtime reader.** A Vite / Astro / Rsbuild plugin writes
-  `flatsearch.index.json` next to your site. The client fetches that one file and
+  `flatsearch.index` next to your site. The client fetches that one file and
   runs queries in memory.
 - **It ships the page text, not positions.** Phrase checks, highlighting and
   proximity ranking are computed from the text, so there is nothing positional
@@ -65,7 +65,7 @@ import { pluginFlatsearch } from "flatsearch/rsbuild";
 export default { plugins: [pluginFlatsearch()] };
 ```
 
-There are no options. The artifact is always `flatsearch.index.json`, always carries
+There are no options. The artifact is always `flatsearch.index`, always carries
 the page text, and is written next to your site.
 
 `astro dev` serves the index from your last `astro build`; it warns at startup
@@ -111,7 +111,7 @@ without editing its templates.
 import { loadIndex, createSearch } from "flatsearch";
 
 // `engine` is whatever you name the object createSearch returns.
-const engine = createSearch(await loadIndex("/flatsearch.index.json"));
+const engine = createSearch(await loadIndex("/flatsearch.index"));
 
 engine.search("ticket refund"); // SearchResult[]
 engine.search("ticket refund", { limit: 5 }); // how many results (default 10)
@@ -126,7 +126,7 @@ engine.search("refund", { lang: "en" }); // <html lang>; "en" also matches "en-U
 import { SearchBox } from "flatsearch/react";
 
 export function Header() {
-  return <SearchBox index="/flatsearch.index.json" />;
+  return <SearchBox index="/flatsearch.index" />;
 }
 ```
 

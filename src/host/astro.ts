@@ -69,7 +69,7 @@ export function flatsearch() {
         }
         server.middlewares.use((req, res, next) => {
           const url = (req.url ?? "").split("?")[0];
-          if (url !== `/${INDEX_FILE}` && url !== `/${INDEX_FILE}/`) {
+          if (url !== "/flatsearch.index" && url !== "/flatsearch.index/") {
             next();
             return;
           }
