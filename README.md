@@ -22,10 +22,8 @@ const hits = engine.search("ticket refund");
 - **Morphology without a stemmer.** English plurals and inflections are reached
   by expanding the query over the index's own vocabulary, not by shipping a
   stemmer. Exact forms rank above related ones.
-- **Serve it compressed.** The artifact is binary, so a host that only
-  compresses text types sends 303 KB instead of 81 KB. Present it as
-  `application/json` (Cloudflare and Netlify read `_headers`) or enable
-  compression for `application/octet-stream`.
+- **Serve it compressed.** 303 KB on disk, 81 KB over the wire. See
+  [Compression](#compression).
 - **You decide what is indexed.** `<main>` by default, chrome dropped, and
   `data-flatsearch-ignore` for everything else.
 - **Headless by default.** `search()` returns plain objects. The React
@@ -71,6 +69,30 @@ export default { plugins: [pluginFlatsearch()] };
 
 There are no options. The artifact is always `flatsearch.index`, always carries
 the page text, and is written next to your site.
+
+### Compression
+
+The artifact is binary and 303 KB. Brotli takes it to 81 KB, and the browser
+decompresses transparently, so there is nothing to do in the client. The
+trouble is that hosts often compress a fixed list of content types, and
+`application/octet-stream` is not on it.
+
+Cloudflare and Netlify read a `_headers` file, so label the response as JSON:
+
+```
+/flatsearch.index
+  Content-Type: application/json
+```
+
+nginx compresses by content type too:
+
+```
+gzip on;
+gzip_types application/octet-stream;
+```
+
+Both keep the file and its name unchanged; only the response header differs. A
+host that cannot do either sends the full 303 KB.
 
 `astro dev` serves the index from your last `astro build`; it warns at startup
 when that file does not exist yet.
