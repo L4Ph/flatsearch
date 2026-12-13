@@ -71,17 +71,24 @@ export class Krovetz {
   private result: string | null = null;
 
   private readonly dict: KstemDict;
+  /** When false, skip the "already a known word, leave it alone" shortcut.
+   *  A corpus vocabulary contains the inflected forms themselves, so with the
+   *  shortcut on, every input is "known" and nothing is ever stemmed. */
+  private readonly direct: boolean;
 
-  constructor(dict: KstemDict) {
+  constructor(dict: KstemDict, opts: { direct?: boolean } = {}) {
     this.dict = dict;
+    this.direct = opts.direct ?? true;
   }
 
   stem(term: string): string {
     if (term.length <= 2 || term.length >= MAX_WORD_LEN - 1) return term;
     if (!/^[a-zA-Z]+$/u.test(term)) return term;
 
-    const direct = this.dict.entry(term);
-    if (direct !== null) return direct.root ?? term;
+    if (this.direct) {
+      const direct = this.dict.entry(term);
+      if (direct !== null) return direct.root ?? term;
+    }
 
     this.result = null;
     this.word.reset(term);

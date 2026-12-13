@@ -11,7 +11,6 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 const HERE = import.meta.dirname;
 const BASE = "https://raw.githubusercontent.com/apache/lucene/main/lucene/analysis/common/src";

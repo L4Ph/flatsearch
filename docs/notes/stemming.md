@@ -110,6 +110,31 @@ words it is not sure about. It fixes the over-stemming half of Snowball's
 problem and gives up the (already small) recall half. Irregulars are still
 untouched.
 
+### Can the corpus vocabulary replace the dictionary?
+
+The index already ships every term the site contains, so the obvious idea is to
+gate the rules on that instead of on a 28k-word lexicon. Measured on the
+English pages of the copainter site (37 pages, 1,138 terms):
+
+| Variant                                      | words changed | agreement with full KStem | precision of the changes |
+| -------------------------------------------- | ------------: | ------------------------: | -----------------------: |
+| gated, Krovetz's "already known" shortcut on | **0 / 1,138** |                     73.0% |                        — |
+| gated, shortcut off                          |           402 |                     85.4% |                **64.4%** |
+
+Both fail, for the same reason stated differently:
+
+- With the shortcut on, **every input is a known word** — the corpus
+  vocabulary contains the inflected forms themselves — so the stemmer never
+  fires. This is not a bug in the port; it is what the shortcut is for.
+- With the shortcut off, the rules run, but 36% of the changes disagree with
+  real KStem. The corpus contains words that merely look like stems:
+  `apply -> apple`, `active -> action`, `business -> busy`, `basic -> base`.
+  A lexicon knows `apple` is not the root of `apply`; a vocabulary of surface
+  forms does not.
+
+**A corpus vocabulary is a sample of surface forms, not a lexicon.** Krovetz's
+precision is exactly the part that the corpus cannot supply.
+
 **The dictionary is the blocker, not the algorithm.** 2.2 kB is affordable;
 74 kB is nine times the entire runtime, and the list carries the UMass
 copyright notice (BSD-style, non-endorsement) on top of Apache-2.0 for the
