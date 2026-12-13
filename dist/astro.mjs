@@ -118,6 +118,7 @@ function flatsearch(opts = {}) {
 				let cache = null;
 				let pending = null;
 				const baseUrl = () => server.resolvedUrls?.local[0] ?? `http://localhost:${server.config.server.port ?? 4321}/`;
+				const devIndex = opts.devIndex ?? "dist";
 				const build = async () => {
 					try {
 						const bytes = await buildDevIndex(baseUrl());
@@ -132,19 +133,21 @@ function flatsearch(opts = {}) {
 						throw cause;
 					}
 				};
-				const SOURCE = /\.(?:astro|md|mdx|markdown|ts|tsx|js|jsx|json|ya?ml)$/iu;
-				let timer;
-				const refresh = (file) => {
-					if (!SOURCE.test(file)) return;
-					cache = null;
-					clearTimeout(timer);
-					timer = setTimeout(warm, 500);
-				};
-				for (const event of [
-					"add",
-					"change",
-					"unlink"
-				]) server.watcher.on(event, refresh);
+				if (devIndex === "crawl") {
+					const SOURCE = /\.(?:astro|md|mdx|markdown|ts|tsx|js|jsx|json|ya?ml)$/iu;
+					let timer;
+					const refresh = (file) => {
+						if (!SOURCE.test(file)) return;
+						cache = null;
+						clearTimeout(timer);
+						timer = setTimeout(warm, 500);
+					};
+					for (const event of [
+						"add",
+						"change",
+						"unlink"
+					]) server.watcher.on(event, refresh);
+				}
 				server.middlewares.use((req, res, next) => {
 					const url = (req.url ?? "").split("?")[0];
 					if (url !== "/flatsearch.index" && url !== "/flatsearch.index/") {
@@ -157,6 +160,16 @@ function flatsearch(opts = {}) {
 						res.setHeader("cache-control", "no-store");
 						res.end(bytes);
 					};
+					if (devIndex === "dist") {
+						const file = buildFile();
+						if (!fs.existsSync(file)) {
+							res.statusCode = 404;
+							res.end("flatsearch: no index yet; run `astro build` once to create it");
+							return;
+						}
+						send(fs.readFileSync(file));
+						return;
+					}
 					if (cache !== null) {
 						send(cache);
 						return;

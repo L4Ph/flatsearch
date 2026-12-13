@@ -77,6 +77,7 @@ export function flatsearch(opts: PluginOptions = {}) {
         const baseUrl = (): string =>
           server.resolvedUrls?.local[0] ?? `http://localhost:${server.config.server.port ?? 4321}/`;
 
+        const devIndex = opts.devIndex ?? "dist";
         const build = async (): Promise<Uint8Array> => {
           try {
             const bytes = await buildDevIndex(baseUrl());
@@ -95,17 +96,19 @@ export function flatsearch(opts: PluginOptions = {}) {
           }
         };
 
-        // Rebuild in the background after a content edit, so the next search
-        // usually finds a warm cache instead of paying for the crawl.
-        const SOURCE = /\.(?:astro|md|mdx|markdown|ts|tsx|js|jsx|json|ya?ml)$/iu;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const refresh = (file: string): void => {
-          if (!SOURCE.test(file)) return;
-          cache = null;
-          clearTimeout(timer);
-          timer = setTimeout(warm, 500);
-        };
-        for (const event of ["add", "change", "unlink"]) server.watcher.on(event, refresh);
+        if (devIndex === "crawl") {
+          // Rebuild in the background after a content edit, so the next search
+          // usually finds a warm cache instead of paying for the crawl.
+          const SOURCE = /\.(?:astro|md|mdx|markdown|ts|tsx|js|jsx|json|ya?ml)$/iu;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const refresh = (file: string): void => {
+            if (!SOURCE.test(file)) return;
+            cache = null;
+            clearTimeout(timer);
+            timer = setTimeout(warm, 500);
+          };
+          for (const event of ["add", "change", "unlink"]) server.watcher.on(event, refresh);
+        }
 
         server.middlewares.use((req, res, next) => {
           const url = (req.url ?? "").split("?")[0];
@@ -119,6 +122,16 @@ export function flatsearch(opts: PluginOptions = {}) {
             res.setHeader("cache-control", "no-store");
             res.end(bytes);
           };
+          if (devIndex === "dist") {
+            const file = buildFile();
+            if (!fs.existsSync(file)) {
+              res.statusCode = 404;
+              res.end("flatsearch: no index yet; run `astro build` once to create it");
+              return;
+            }
+            send(fs.readFileSync(file));
+            return;
+          }
           if (cache !== null) {
             send(cache);
             return;
