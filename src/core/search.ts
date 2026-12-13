@@ -32,6 +32,8 @@ const EXCERPT_BEFORE = 80;
 const EXCERPT_AFTER = 160;
 const DEFAULT_RERANK = 60;
 const TOKEN_CACHE_MAX = 512;
+/** Multiplier added when every query term appears in the page title. */
+const TITLE_WEIGHT = 0.5;
 
 interface Candidate {
   doc: number;
@@ -44,6 +46,8 @@ interface Context {
   docCount: number;
   avgLength: number;
   tokensOf(doc: number): string[];
+  /** The document title, tokenised the same way as the text. */
+  titleTokensOf(doc: number): Set<string>;
 }
 
 interface QueryTerm {
@@ -64,6 +68,17 @@ const PREFIX_MAX_TERMS = 64;
 const RELATED_WEIGHT = 0.25;
 
 const LATIN_WORD = /^[a-z0-9]+$/u;
+
+function makeTitleCache(reader: Reader, tokenizer: Tokenizer): (doc: number) => Set<string> {
+  const cache = new Map<number, Set<string>>();
+  return (doc) => {
+    const hit = cache.get(doc);
+    if (hit) return hit;
+    const tokens = new Set(tokenizer.tokenize(reader.doc(doc).title));
+    cache.set(doc, tokens);
+    return tokens;
+  };
+}
 
 function makeTokenCache(reader: Reader, tokenizer: Tokenizer): (doc: number) => string[] {
   const cache = new Map<number, string[]>();
@@ -237,6 +252,11 @@ function rerank(ctx: Context, input: RerankInput): Candidate[] {
     if (phrases.length > 0 && !phrases.every((phrase) => containsSequence(tokens, phrase)))
       continue;
     let score = bm25(ctx, queryTerms, tokens);
+    const title = ctx.titleTokensOf(doc);
+    for (const term of queryTerms) {
+      const inTitle = title.has(term.text) || [...term.forms].some((form) => title.has(form));
+      if (inTitle) score += term.idf * TITLE_WEIGHT;
+    }
     if (proximity && terms.length > 1) {
       const span = minSpan(tokens, terms);
       if (span !== null) score *= 1 + 2 / span;
@@ -295,6 +315,7 @@ export function createSearch(
     docCount: reader.docCount,
     avgLength: reader.avgLength,
     tokensOf: makeTokenCache(reader, tokenizer),
+    titleTokensOf: makeTitleCache(reader, tokenizer),
   };
   return {
     search(query, opts = {}) {
