@@ -18,6 +18,7 @@ export default defineConfig({
       rsbuild: "src/host/rsbuild.ts",
       react: "src/react/index.tsx",
       "react/headless": "src/react/use-search.ts",
+      cli: "src/cli.ts",
     },
     dts: true,
     format: ["esm"],

@@ -69,6 +69,21 @@ export default { plugins: [pluginFlatsearch()] };
 
 Options: `outFile`, `text` (default true), `pregzip`, `silent`.
 
+### CLI
+
+For generators that cannot run JavaScript at the end of their build — Hugo,
+Jekyll, Eleventy, Next export, plain HTML:
+
+```sh
+# before the package is on npm
+npx github:L4Ph/flatsearch --site public
+# after
+npx flatsearch --site public
+```
+
+`--out-file <name>`, `--no-text`, `--pregzip`, `--silent`. The CLI and the
+adapters call the same code, so the artifact is identical.
+
 ### Indexed text
 
 `<main>` is used when present, otherwise `<article>`, otherwise `<body>`.
